@@ -6,6 +6,8 @@ counters, that become ordinary page content in exports.
 A xovi extension for xochitl, the reMarkable's user interface. Built for
 OS 3.29, on the Paper Pro and the Paper Pro Move.
 
+<p align="center"><img src="docs/widgets.png" width="480" alt="The seven widgets on a page: counters at 3 and 12, a checked box, a tag reading Doing, three of five boxes filled, a tally of 7 and a date stamp"></p>
+
 ## What it does
 
 In a document, **Widgets**, in the toolbar's menu (**...**), offers:
@@ -22,12 +24,16 @@ In a document, **Widgets**, in the toolbar's menu (**...**), offers:
 - **Date stamp**: a tap writes today's date in it (again on a later day,
   for a "last done" date).
 
+<p align="center"><img src="docs/menu.png" width="260" alt="The Widgets menu, listing the seven widgets"></p>
+
 Pick one, then tap the page where it goes (**Cancel** to change your mind).
 
 Tap a widget with a finger to use it. Widgets don't respond to the pen,
 which writes over them as it does anywhere else.
 
 Hold a finger on a widget to select it: a dashed contour shows around it.
+
+<p align="center"><img src="docs/selected.png" width="240" alt="A selected status tag: dashed contour, corner handles and a trash button"></p>
 
 - Drag it to move it.
 - Drag a corner to resize it; the opposite corner stays where it is.
@@ -42,9 +48,9 @@ picture you insert. Documents keep it, the cloud syncs it, and every export
 the value it last had.
 
 The picture also carries the widget itself: its id, type, value and size,
-in a text chunk of the PNG (`remarkable-widgets`), which xochitl keeps, as does the
-cloud. remarkable-widgets reads a page's widgets from the page: the page's file
-lists its pictures and where they are. So a widget comes with its page,
+in a text chunk of the PNG (`remarkable-widgets`), which xochitl keeps,
+as does the cloud. remarkable-widgets reads a page's widgets from the page:
+the page's file lists its pictures and where they are. So a widget comes with its page,
 and keeps working:
 
 - on another tablet with remarkable-widgets, once the page has synced;
