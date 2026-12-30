@@ -2,6 +2,7 @@
 // overlay (qml/Overlay.qml) shows, and what it places on pages.
 #pragma once
 
+#include <QHash>
 #include <QImage>
 #include <QList>
 #include <QRectF>
@@ -21,39 +22,64 @@ struct Widget {
     double y = 0;
     int value = 0;
     int layer = 0; // the page layer holding the picture
+    double scale = 1; // its size, relative to its type's
 };
 
 QStringList types();
 bool isType(const QString &type);
+
+// Sizes allowed, relative to a type's
+constexpr double MIN_SCALE = 0.4;
+constexpr double MAX_SCALE = 4;
+double clampScale(double scale);
 
 // The parts of a widget, in its picture's pixels (one per scene unit)
 struct Geometry {
     QSize size;
     QRectF minus, field, plus;
 };
-Geometry geometry(const QString &type);
+Geometry geometry(const QString &type, double scale = 1);
 
-// The picture of a widget showing value
-QImage render(const QString &type, int value);
+// The picture of w, carrying w (pictureText) in a text chunk: what other
+// devices, copies of the page and xochitl's undo have of it
+QImage render(const Widget &w);
+
+// The text chunk of pictures, under this key: {"v": 1, id, type, value,
+// scale}; and back, what of a widget a picture carries (not its page,
+// place nor layer, which are the page's)
+constexpr const char *TEXT_KEY = "rewidgets";
+QString pictureText(const Widget &w);
+std::optional<Widget> fromPictureText(const QString &text);
 
 // xochitl's ids (documents, pages, widgets) are UUIDs: anything else is
 // refused, as they make file names
 bool isId(const QString &id);
 
-// The widgets of documents, a JSON file each, in dir
+// The widgets of documents, a JSON file each, in dir: what this device
+// knows of them, and when it last changed each page (ms since the epoch),
+// to tell whether a page's file, written later, knows better
 class Store {
 public:
     explicit Store(QString dir);
 
     QList<Widget> widgets(const QString &document) const;
+    qint64 changed(const QString &document, const QString &page) const;
     // Adds w (its id assigned), returning the id; empty if refused
     QString add(const QString &document, Widget w);
-    bool setValue(const QString &document, const QString &id, int value);
+    // Changes the widget of w's id to w
+    bool update(const QString &document, const Widget &w);
     bool remove(const QString &document, const QString &id);
+    // The widgets of page, as read from its file of time at
+    bool setPage(const QString &document, const QString &page, const QList<Widget> &widgets, qint64 at);
 
 private:
+    struct Data {
+        QList<Widget> widgets;
+        QHash<QString, qint64> changed;
+    };
+    Data load(const QString &document) const;
+    bool save(const QString &document, const Data &data);
     QString file(const QString &document) const;
-    bool save(const QString &document, const QList<Widget> &widgets);
     QString m_dir;
 };
 

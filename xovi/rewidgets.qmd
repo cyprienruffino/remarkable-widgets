@@ -48,8 +48,7 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
                     Repeater {
                         model: [
                             { label: "Horizontal counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-horizontal" },
-                            { label: "Vertical counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-vertical" },
-                            { label: ReWidgets.removing ? "Stop removing" : "Remove widgets", icon: "qrc:/ark/icons/trashcan", type: "" }
+                            { label: "Vertical counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-vertical" }
                         ]
                         delegate: ArkControls.FoldoutItem {
                             required property var modelData
@@ -59,10 +58,10 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
                             antialiasing: root.antialiasing
                             iconSource: modelData.icon
                             label: modelData.label
+                            // The overlay then waits for a tap on the page
                             onClicked: {
                                 root.toolbar.closeFoldout();
-                                if (modelData.type !== "") ReWidgets.requestAdd(modelData.type);
-                                else ReWidgets.removing = !ReWidgets.removing;
+                                ReWidgets.requestAdd(modelData.type);
                             }
                         }
                     }

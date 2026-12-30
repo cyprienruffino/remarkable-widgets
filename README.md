@@ -8,15 +8,22 @@ Built for OS 3.29.
 
 ## What it does
 
-In a document, **Widgets**, in the toolbar's menu (**...**), adds a
-widget to the page shown:
+In a document, **Widgets**, in the toolbar's menu (**...**), offers:
 
 - **Horizontal counter**: a value between − and + buttons.
 - **Vertical counter**: + above the value, − below it.
 
+Pick one, then tap the page where it goes (**Cancel** to change your mind).
+
 Tap a counter's buttons with a finger to change its value. Widgets don't
-respond to the pen, which writes over them as it does anywhere else. **Remove widgets**, in the same menu,
-removes the widgets you tap, until you tap **Done**.
+respond to the pen, which writes over them as it does anywhere else.
+
+Hold a finger on a widget to select it: a dashed contour shows around it.
+
+- Drag it to move it.
+- Drag a corner to resize it; the opposite corner stays where it is.
+- Tap the trash button, above it, to delete it.
+- Tap elsewhere to leave it.
 
 ## How it works
 
@@ -25,25 +32,34 @@ picture you insert. Documents keep it, the cloud syncs it, and every export
 (the tablet's, the cloud's, the desktop and mobile apps') shows it, with
 the value it last had.
 
-On the tablet, an overlay over the page gives each widget touch zones over
-its picture's buttons. A tap shows the new value at once; when taps stop,
-the picture is replaced by one showing that value.
+The picture also carries the widget itself: its id, type, value and size,
+in a text chunk of the PNG (`rewidgets`), which xochitl keeps, as does the
+cloud. reWidgets reads a page's widgets from the page: the page's file
+lists its pictures and where they are. So a widget comes with its page,
+and keeps working:
 
-The overlay keeps what it needs (each widget's type, page, position, layer
-and value) in `~/.local/share/rewidgets/<document id>.json`.
+- on another tablet with reWidgets, once the page has synced;
+- in a copy of the page or the document;
+- after xochitl's undo, which brings back an older picture, and the value
+  it showed;
+- moved or resized with xochitl's own selection tool.
+
+On the tablet, an overlay over the page gives each widget touch zones over
+its picture. A tap shows the new value at once; when taps stop, the picture
+is replaced by one showing that value.
+
+xochitl writes a page's file some seconds after a change. Until then, the
+overlay goes by what it did itself, which it keeps in
+`~/.local/share/rewidgets/<document id>.json`, with the time of its last
+change to each page. A page's file written later is read again.
 
 ## Caveats
 
-- **Widgets respond only on the tablet that added them.** Their pictures
-  sync like any other content, but the overlay's data stays on that
-  tablet. Elsewhere, a widget is a picture showing its last value.
-- **Changing a value adds to the undo history**: the old picture's removal
-  and the new one's placing. Undoing brings back older pictures, which the
-  overlay doesn't follow.
-- **Leave the pictures where they are.** Moved or deleted with the
-  selection tool, a widget's picture is no longer where the overlay is: its
-  next change places a new picture at the old spot. Remove widgets with
-  **Remove widgets**.
+- **Changing a widget adds to the undo history**: the old picture's
+  removal and the new one's placing, two steps to undo.
+- **Changes made with xochitl's tools show some seconds later**, when
+  xochitl writes the page: a widget moved with the selection tool responds
+  at its old place until then.
 - **A widget's picture is taken as the topmost picture at its center.** A
   picture placed over a widget may be replaced or removed in its stead.
 - The pictures are images, of one pixel per page unit: about 227 dots per
@@ -52,6 +68,9 @@ and value) in `~/.local/share/rewidgets/<document id>.json`.
 - Widgets follow the page through zooming and scrolling, but only the page
   shown has them, and only the plain page view was tried: not two pages
   side by side, nor reflowed EPUBs.
+- The page file's format isn't documented: what reWidgets reads of it is
+  described in `core/pagefile.h`. A page it can't read keeps the widgets
+  this tablet knows of.
 - xochitl's internals change between OS versions: an update may break
   reWidgets until it is adapted.
 
@@ -60,8 +79,8 @@ and value) in `~/.local/share/rewidgets/<document id>.json`.
 `package.nix` builds the extension (`rewidgets.so`) for
 [reNix](https://github.com/cyprienruffino/reNix), against xochitl's Qt.
 
-The core (the model, its storage and the pictures) builds and tests on a
-computer:
+The core (the model, its storage, the pictures, the page files) builds and
+tests on a computer:
 
 ```sh
 cmake -S . -B build -DBUILD_TESTS=ON
@@ -71,12 +90,14 @@ QT_QPA_PLATFORM=offscreen build/widgets_test
 
 ## Layout
 
-- `core/`: the widgets, their storage and pictures (`widgets.*`), and the
-  QML singleton over them (`rewidgets.*`)
+- `core/`: the widgets, their storage and pictures (`widgets.*`), reading
+  page files (`pagefile.*`), and the QML singleton over them
+  (`rewidgets.*`)
 - `qml/Overlay.qml`: the overlay
 - `xovi/`: the extension (`main.cpp`, `rewidgets.xovi`), and the patch
-  loading the overlay into xochitl's document view (`rewidgets.qmd`)
-- `tests/`: the core's tests
+  loading the overlay into xochitl's document view and adding the menu
+  (`rewidgets.qmd`)
+- `tests/`: the core's tests, and a page file of xochitl's (`data/`)
 
 ## License
 

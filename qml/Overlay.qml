@@ -2,11 +2,13 @@
 // (DeviceSceneView, which xovi/rewidgets.qmd patches to load it).
 //
 // A widget is a picture on the page, placed by xochitl: documents, their
-// exports and other devices show it as it is. Here, each widget gets touch
-// zones over its picture's buttons; a tap changes its value at once on
-// screen, and the picture is then replaced by one showing the new value.
-// Widgets respond to fingers only: the pen writes over them.
+// exports and other devices show it as it is. Here, each widget responds to
+// fingers over its picture: a tap on a button changes its value at once on
+// screen, and the picture is then replaced by one showing the new value; a
+// long press selects it, to move it, resize it or delete it. The pen writes
+// over widgets.
 import QtQuick
+import ark.controls as ArkControls
 import rewidgets 1.0
 
 Item {
@@ -21,37 +23,52 @@ Item {
     readonly property string pageId: controller ? controller.pageId : ""
     readonly property bool ready: controller !== null && tileManager !== null && documentId !== "" && pageId !== ""
 
-    // Tapping a widget removes it (set from the document view's menu)
-    readonly property bool removing: ReWidgets.removing
     // Values tapped, shown until their pictures are placed: {id: value}
     property var pending: ({})
-    // Pictures to replace or remove, one at a time: [{op, w, value, tries}]
+    // Pictures to replace or remove, one at a time: [{op, id, value, to, tries}]
     property var queue: []
+    // The widget selected (its id), and where it is being dragged to:
+    // {x, y, scale}, or null
+    property string selectedId: ""
+    property var preview: null
 
     readonly property var widgets: (ReWidgets.revision, ready) ? ReWidgets.forPage(documentId, pageId) : []
+    readonly property var selected: selectedId !== "" ? widgets.find(w => w.id === selectedId) || null : null
+    readonly property bool placing: ReWidgets.placing !== "" && ready && view.visible
 
-    onPageIdChanged: ReWidgets.removing = false
-    Component.onDestruction: ReWidgets.removing = false
-
-    // From the document view's menu (xovi/rewidgets.qmd)
-    Connections {
-        target: ReWidgets
-        function onAddRequested(type) {
-            if (overlay.ready && overlay.view.visible) overlay.addWidget(type);
-        }
+    onPageIdChanged: {
+        ReWidgets.placing = "";
+        deselect();
     }
+    onSelectedChanged: if (selectedId !== "" && !selected) deselect()
+    onPlacingChanged: if (placing) deselect()
+    Component.onDestruction: ReWidgets.placing = ""
 
     function widgetById(id) {
         return widgets.find(w => w.id === id);
+    }
+
+    function valueOf(w) {
+        return pending[w.id] !== undefined ? pending[w.id] : w.value;
+    }
+
+    function deselect() {
+        selectedId = "";
+        preview = null;
     }
 
     function layerOf(w) {
         return Math.max(0, Math.min(w.layer, controller.layerCount - 1));
     }
 
+    // The view's rect of a picture of size, centered on (x, y) of the page
+    function viewRect(x, y, width, height) {
+        return tileManager.sceneToView(Qt.rect(x - width / 2, y - height / 2, width, height));
+    }
+
     // Places the picture of w showing value, in w's layer
     function place(w, value) {
-        const url = ReWidgets.picture(w.type, value);
+        const url = ReWidgets.picture(w.id, w.type, value, w.scale);
         if (url === "") {
             ReWidgets.log("no picture for " + w.type);
             return;
@@ -67,27 +84,23 @@ Item {
 
     function tapped(w, step) {
         const p = Object.assign({}, pending);
-        p[w.id] = (p[w.id] !== undefined ? p[w.id] : w.value) + step;
+        p[w.id] = valueOf(w) + step;
         pending = p;
         settle.restart();
     }
 
     function enqueue(job) {
+        job.tries = 0;
         queue = queue.concat([job]);
         if (!worker.running) worker.start();
     }
 
-    function addWidget(type) {
-        const size = ReWidgets.size(type);
-        const center = tileManager.viewToScene(Qt.point(view.width / 2, view.height / 2));
-        // Below the widgets already there
-        let y = center.y;
-        while (widgets.some(w => Math.abs(w.x - center.x) < (w.width + size.width) / 2
-                                 && Math.abs(w.y - y) < (w.height + size.height) / 2))
-            y += 20;
-        const w = { type: type, x: center.x, y: y, layer: controller.currentLayer };
-        place(w, 0);
-        ReWidgets.add(documentId, pageId, type, w.x, w.y, w.layer);
+    // Adds a widget of type centered on point (of the view)
+    function addWidget(type, point) {
+        const center = tileManager.viewToScene(point);
+        const id = ReWidgets.add(documentId, pageId, type, center.x, center.y, controller.currentLayer, 1);
+        if (id === "") return;
+        place({ id: id, type: type, x: center.x, y: center.y, layer: controller.currentLayer, scale: 1 }, 0);
     }
 
     // The values tapped, once taps stop
@@ -96,9 +109,8 @@ Item {
         interval: 700
         onTriggered: {
             for (const id in overlay.pending) {
-                const w = overlay.widgetById(id);
-                if (w && !overlay.queue.some(j => j.w.id === id && j.value === overlay.pending[id]))
-                    overlay.enqueue({ op: "replace", w: w, value: overlay.pending[id], tries: 0 });
+                if (overlay.widgetById(id) && !overlay.queue.some(j => j.id === id && j.op === "replace" && j.value === overlay.pending[id]))
+                    overlay.enqueue({ op: "replace", id: id, value: overlay.pending[id], to: null });
             }
         }
     }
@@ -111,15 +123,21 @@ Item {
         onTriggered: {
             if (!overlay.ready || overlay.queue.length === 0) return;
             const job = overlay.queue[0];
-            const layer = overlay.layerOf(job.w);
+            // As the widget is now: an earlier job may have moved it
+            const w = overlay.widgetById(job.id);
+            if (!w) {
+                overlay.queue = overlay.queue.slice(1);
+                if (overlay.queue.length > 0) worker.restart();
+                return;
+            }
+            const layer = overlay.layerOf(w);
             // As xochitl does before selecting a picture tapped: a selection
             // left (the picture placed last is selected) prevents it
-            const selected = overlay.controller.selectionItemCount;
-            if (selected > 0) overlay.controller.clearSelectedItems();
+            if (overlay.controller.selectionItemCount > 0) overlay.controller.clearSelectedItems();
             // At its center, or at its signs' (never transparent)
-            const left = job.w.x - job.w.width / 2, top = job.w.y - job.w.height / 2;
+            const left = w.x - w.width / 2, top = w.y - w.height / 2;
             const at = r => Qt.point(left + r.x + r.width / 2, top + r.y + r.height / 2);
-            const found = [Qt.point(job.w.x, job.w.y), at(job.w.minus), at(job.w.plus)]
+            const found = [Qt.point(w.x, w.y), at(w.minus), at(w.plus)]
                 .some(p => overlay.controller.selectImageAtPoint(p, layer));
             if (found) {
                 overlay.controller.deleteSelectedItems(layer);
@@ -127,18 +145,21 @@ Item {
                 worker.restart();
                 return;
             } else {
-                ReWidgets.log("the picture of widget " + job.w.id + " wasn't found: moved, or deleted");
+                ReWidgets.log("the picture of widget " + w.id + " wasn't found: moved, or deleted");
             }
             if (job.op === "replace") {
-                overlay.place(job.w, job.value);
-                ReWidgets.setValue(overlay.documentId, job.w.id, job.value);
-                if (overlay.pending[job.w.id] === job.value) {
+                const value = job.value !== undefined ? job.value : w.value;
+                const to = job.to || { x: w.x, y: w.y, scale: w.scale };
+                overlay.place(Object.assign({}, w, { x: to.x, y: to.y, scale: to.scale }), value);
+                ReWidgets.update(overlay.documentId, w.id, value, to.x, to.y, to.scale);
+                if (overlay.pending[w.id] === value) {
                     const p = Object.assign({}, overlay.pending);
-                    delete p[job.w.id];
+                    delete p[w.id];
                     overlay.pending = p;
                 }
+                if (job.to && overlay.preview && overlay.selectedId === w.id) overlay.preview = null;
             } else {
-                ReWidgets.forget(overlay.documentId, job.w.id);
+                ReWidgets.forget(overlay.documentId, w.id);
             }
             overlay.queue = overlay.queue.slice(1);
             if (overlay.queue.length > 0) worker.restart();
@@ -152,6 +173,17 @@ Item {
         onTriggered: if (overlay.controller && layer < overlay.controller.layerCount) overlay.controller.setCurrentLayer(layer)
     }
 
+    // A tap elsewhere ends a selection; passive, it lets xochitl have it too
+    TapHandler {
+        enabled: overlay.selectedId !== ""
+        acceptedDevices: PointerDevice.TouchScreen
+        onTapped: (point) => {
+            const p = point.position;
+            if (!selection.contains(selection.mapFromItem(overlay, p)) && !trash.contains(trash.mapFromItem(overlay, p)))
+                overlay.deselect();
+        }
+    }
+
     Repeater {
         model: overlay.ready ? overlay.widgets : []
 
@@ -160,8 +192,7 @@ Item {
 
             required property var modelData
             readonly property var w: modelData
-            readonly property rect box: (overlay.tileManager.sceneToViewTransform,
-                overlay.tileManager.sceneToView(Qt.rect(w.x - w.width / 2, w.y - w.height / 2, w.width, w.height)))
+            readonly property rect box: (overlay.tileManager.sceneToViewTransform, overlay.viewRect(w.x, w.y, w.width, w.height))
             // View pixels per picture pixel
             readonly property real k: w.width > 0 ? box.width / w.width : 1
             readonly property var value: overlay.pending[w.id]
@@ -175,21 +206,24 @@ Item {
                 return Qt.rect(r.x * k, r.y * k, r.width * k, r.height * k);
             }
 
-            Repeater {
-                model: [{ r: widget.w.minus, step: -1 }, { r: widget.w.plus, step: 1 }]
-                delegate: Item {
-                    required property var modelData
-                    readonly property rect r: widget.part(modelData.r)
-                    x: r.x
-                    y: r.y
-                    width: r.width
-                    height: r.height
-                    TapHandler {
-                        enabled: !overlay.removing
-                        acceptedDevices: PointerDevice.TouchScreen
-                        gesturePolicy: TapHandler.WithinBounds
-                        onTapped: overlay.tapped(widget.w, parent.modelData.step)
-                    }
+            function inside(r, p) {
+                const q = part(r);
+                return p.x >= q.x && p.x <= q.x + q.width && p.y >= q.y && p.y <= q.y + q.height;
+            }
+
+            // Taps on its buttons, a long press anywhere on it
+            TapHandler {
+                enabled: !overlay.placing
+                acceptedDevices: PointerDevice.TouchScreen
+                gesturePolicy: TapHandler.WithinBounds
+                onTapped: (point) => {
+                    if (overlay.selectedId === widget.w.id) return;
+                    if (widget.inside(widget.w.minus, point.position)) overlay.tapped(widget.w, -1);
+                    else if (widget.inside(widget.w.plus, point.position)) overlay.tapped(widget.w, 1);
+                }
+                onLongPressed: {
+                    overlay.preview = null;
+                    overlay.selectedId = widget.w.id;
                 }
             }
 
@@ -213,42 +247,239 @@ Item {
                     text: widget.value !== undefined ? widget.value : ""
                 }
             }
+        }
+    }
+
+    // The widget selected: a checkered contour, corners to resize it,
+    // dragged to move it; its picture follows once let go. One drag handler
+    // for all: what a drag does depends on where it starts
+    Item {
+        id: selection
+
+        readonly property var w: overlay.selected
+        readonly property var at: overlay.preview || (w ? { x: w.x, y: w.y, scale: w.scale } : null)
+        readonly property size size: w && at ? ReWidgets.size(w.type, at.scale) : Qt.size(0, 0)
+        readonly property rect box: w && at ? (overlay.tileManager.sceneToViewTransform, overlay.viewRect(at.x, at.y, size.width, size.height))
+                                            : Qt.rect(0, 0, 0, 0)
+        // View pixels per page unit
+        readonly property real k: size.width > 0 ? box.width / size.width : 1
+        // Around the picture: the contour, and room to catch its corners
+        readonly property real gap: 10
+        readonly property real margin: 50
+        readonly property rect frame: Qt.rect(margin - gap, margin - gap, box.width + 2 * gap, box.height + 2 * gap)
+
+        visible: w !== null && overlay.ready
+        x: box.x - margin
+        y: box.y - margin
+        width: box.width + 2 * margin
+        height: box.height + 2 * margin
+
+        // The corner near p, {h, v} (-1 left or top, 1 right or bottom), or null
+        function cornerAt(p) {
+            for (const h of [-1, 1])
+                for (const v of [-1, 1]) {
+                    const cx = frame.x + (h < 0 ? 0 : frame.width), cy = frame.y + (v < 0 ? 0 : frame.height);
+                    if (Math.abs(p.x - cx) <= 45 && Math.abs(p.y - cy) <= 45) return { h: h, v: v };
+                }
+            return null;
+        }
+
+        // Its picture where it is dragged to
+        function commit() {
+            const to = overlay.preview;
+            if (!w || !to) return;
+            if (Math.abs(to.x - w.x) < 0.5 && Math.abs(to.y - w.y) < 0.5 && Math.abs(to.scale - w.scale) < 0.001) {
+                overlay.preview = null;
+                return;
+            }
+            settle.stop();
+            overlay.enqueue({ op: "replace", id: w.id, value: overlay.valueOf(w), to: to });
+        }
+
+        // Where it is dragged to: its picture, over the page
+        Image {
+            x: selection.margin
+            y: selection.margin
+            width: selection.box.width
+            height: selection.box.height
+            visible: overlay.preview !== null
+            source: selection.w && overlay.preview ? ReWidgets.picture(selection.w.id, selection.w.type, overlay.valueOf(selection.w), selection.w.scale) : ""
+            smooth: true
+        }
+
+        // Black dashes on a white frame: checkered, on any page (plain
+        // rectangles: xochitl's renderer doesn't draw Shapes)
+        Item {
+            id: frame
+            x: selection.frame.x
+            y: selection.frame.y
+            width: selection.frame.width
+            height: selection.frame.height
 
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: -6
-                visible: overlay.removing
                 color: "transparent"
+                border.color: "white"
                 border.width: 4
-                radius: 8
             }
+            Repeater {
+                model: [
+                    { x: 0, y: 0, horizontal: true }, { x: 0, y: 1, horizontal: true },
+                    { x: 0, y: 0, horizontal: false }, { x: 1, y: 0, horizontal: false }
+                ]
+                delegate: Item {
+                    id: side
+                    required property var modelData
+                    readonly property real length: modelData.horizontal ? frame.width : frame.height
+                    readonly property real dash: 8
+                    x: modelData.x * (frame.width - 4)
+                    y: modelData.y * (frame.height - 4)
+                    width: modelData.horizontal ? frame.width : 4
+                    height: modelData.horizontal ? 4 : frame.height
+                    Repeater {
+                        model: Math.ceil(side.length / (2 * side.dash))
+                        delegate: Rectangle {
+                            required property int index
+                            color: "black"
+                            x: side.modelData.horizontal ? index * 2 * side.dash : 0
+                            y: side.modelData.horizontal ? 0 : index * 2 * side.dash
+                            width: side.modelData.horizontal ? Math.min(side.dash, side.length - x) : 4
+                            height: side.modelData.horizontal ? 4 : Math.min(side.dash, side.length - y)
+                        }
+                    }
+                }
+            }
+            // Its corners
+            Repeater {
+                model: [{ h: 0, v: 0 }, { h: 1, v: 0 }, { h: 1, v: 1 }, { h: 0, v: 1 }]
+                delegate: Rectangle {
+                    required property var modelData
+                    x: modelData.h * frame.width - width / 2
+                    y: modelData.v * frame.height - height / 2
+                    width: 34
+                    height: 34
+                    radius: 17
+                    color: "black"
+                    border.color: "white"
+                    border.width: 3
+                }
+            }
+        }
 
-            TapHandler {
-                enabled: overlay.removing
-                acceptedDevices: PointerDevice.TouchScreen
-                gesturePolicy: TapHandler.WithinBounds
-                onTapped: overlay.enqueue({ op: "remove", w: widget.w, tries: 0 })
+        // Holds presses around the picture (at its corners): else xochitl's
+        // view takes them, and keeps them from the drag below
+        TapHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            gesturePolicy: TapHandler.WithinBounds
+        }
+
+        // From a corner, resizing it (the opposite corner staying put); from
+        // anywhere else, moving it
+        DragHandler {
+            target: null
+            acceptedDevices: PointerDevice.TouchScreen
+            property var start: null
+            property var corner: null
+            onActiveChanged: {
+                if (active) {
+                    start = selection.at;
+                    corner = selection.cornerAt(centroid.pressPosition);
+                } else if (start) {
+                    selection.commit();
+                    start = null;
+                    corner = null;
+                }
+            }
+            onActiveTranslationChanged: {
+                if (!active || !start || !selection.w) return;
+                const t = activeTranslation;
+                if (!corner) {
+                    overlay.preview = { x: start.x + t.x / selection.k, y: start.y + t.y / selection.k, scale: start.scale };
+                    return;
+                }
+                const size = ReWidgets.size(selection.w.type, start.scale);
+                // The size the corner asks for, its sides in proportion
+                const grow = Math.max((size.width + corner.h * t.x / selection.k) / size.width,
+                                      (size.height + corner.v * t.y / selection.k) / size.height);
+                const scale = ReWidgets.clampScale(start.scale * grow);
+                const now = ReWidgets.size(selection.w.type, scale);
+                overlay.preview = { x: start.x + corner.h * (now.width - size.width) / 2,
+                                    y: start.y + corner.v * (now.height - size.height) / 2, scale: scale };
             }
         }
     }
 
-    // While removing widgets: how to stop
-    Column {
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: 30
-        spacing: 12
-        visible: overlay.ready && overlay.removing
+    // Deleting the widget selected
+    Rectangle {
+        id: trash
+        readonly property real d: 64
+        visible: selection.visible
+        x: selection.x + selection.frame.x + selection.frame.width - d / 2
+        y: selection.y + selection.frame.y - d - 14
+        width: d
+        height: d
+        radius: d / 2
+        color: "white"
+        border.color: "black"
+        border.width: 3
 
-        Text {
-            font.pixelSize: 26
-            text: "Tap a widget to remove it"
+        ArkControls.Icon {
+            anchors.centerIn: parent
+            source: "qrc:/ark/icons/trashcan"
+            size: 36
+            color: "black"
         }
 
-        Pill {
-            text: "Done"
-            dark: true
-            onClicked: ReWidgets.removing = false
+        TapHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            gesturePolicy: TapHandler.WithinBounds
+            onTapped: {
+                const w = overlay.selected;
+                overlay.deselect();
+                if (w) overlay.enqueue({ op: "remove", id: w.id });
+            }
+        }
+    }
+
+    // Placing a widget: the page waits for a tap
+    Item {
+        anchors.fill: parent
+        visible: overlay.placing
+
+        TapHandler {
+            enabled: overlay.placing
+            acceptedDevices: PointerDevice.TouchScreen
+            gesturePolicy: TapHandler.WithinBounds
+            onTapped: (point) => {
+                const type = ReWidgets.placing;
+                ReWidgets.placing = "";
+                overlay.addWidget(type, point.position);
+            }
+        }
+
+        Column {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 30
+            spacing: 12
+
+            Rectangle {
+                width: hint.implicitWidth + 32
+                height: hint.implicitHeight + 20
+                color: "white"
+                border.width: 2
+                Text {
+                    id: hint
+                    anchors.centerIn: parent
+                    font.pixelSize: 28
+                    text: "Tap where to put the " + (ReWidgets.placing === "counter-vertical" ? "vertical" : "horizontal") + " counter"
+                }
+            }
+
+            Pill {
+                text: "Cancel"
+                onClicked: ReWidgets.placing = ""
+            }
         }
     }
 
@@ -270,9 +501,9 @@ Item {
             color: parent.dark ? "white" : "black"
         }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: parent.clicked()
+        TapHandler {
+            gesturePolicy: TapHandler.WithinBounds
+            onTapped: parent.clicked()
         }
     }
 }

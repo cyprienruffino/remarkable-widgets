@@ -37,7 +37,7 @@ mkXochitlLibrary {
     (cd xovi && python3 ${xovi}/util/xovigen.py -o xovi.cpp -H xovi.h rewidgets.xovi)
     ${qtTools}/moc core/rewidgets.h -o core/moc_rewidgets.cpp
     $CXX -std=c++17 -O2 -fPIC -shared -DQT_NO_DEBUG ${toString includes} -Icore -Ixovi \
-      -o rewidgets.so xovi/xovi.cpp xovi/main.cpp core/widgets.cpp core/rewidgets.cpp core/moc_rewidgets.cpp
+      -o rewidgets.so xovi/xovi.cpp xovi/main.cpp core/widgets.cpp core/pagefile.cpp core/rewidgets.cpp core/moc_rewidgets.cpp
 
     # Qt's symbols are left undefined on purpose; the extension's own would
     # only fail when xochitl loads it, crashing xochitl

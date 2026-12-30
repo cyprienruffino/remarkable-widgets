@@ -16,7 +16,8 @@ extern "C" void _xovi_construct()
 {
     qmlRegisterSingletonType<ReWidgets>("rewidgets", 1, 0, "ReWidgets", [](QQmlEngine *, QJSEngine *) -> QObject * {
         static ReWidgets *widgets = nullptr;
-        if (!widgets) widgets = new ReWidgets("/home/root/.local/share/rewidgets", "/home/root/.cache/rewidgets");
+        if (!widgets) widgets = new ReWidgets("/home/root/.local/share/rewidgets", "/home/root/.cache/rewidgets",
+                "/home/root/.local/share/remarkable/xochitl");
         QQmlEngine::setObjectOwnership(widgets, QQmlEngine::CppOwnership);
         return widgets;
     });
