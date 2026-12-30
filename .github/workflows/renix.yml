@@ -15,6 +15,6 @@ jobs:
     uses: cyprienruffino/reNix/.github/workflows/package.yml@master
     with:
       kind: xovi
-      name: "rewidgets"
+      name: "remarkable-widgets"
       url: "github:cyprienruffino/remarkable-widgets"
     secrets: inherit

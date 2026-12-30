@@ -10,7 +10,7 @@
 
 #include <optional>
 
-namespace rewidgets {
+namespace remarkable_widgets {
 
 // A widget on a page. Its picture, placed on the page by xochitl, is what
 // documents and their exports show; the overlay makes it respond to taps.
@@ -71,7 +71,9 @@ QImage render(const Widget &w);
 // The text chunk of pictures, under this key: {"v": 1, id, type, value,
 // scale}; and back, what of a widget a picture carries (not its page,
 // place nor layer, which are the page's)
-constexpr const char *TEXT_KEY = "rewidgets";
+constexpr const char *TEXT_KEY = "remarkable-widgets";
+// The key of pictures made before the plugin's rename, read all the same
+constexpr const char *LEGACY_TEXT_KEY = "rewidgets";
 QString pictureText(const Widget &w);
 std::optional<Widget> fromPictureText(const QString &text);
 
@@ -107,4 +109,4 @@ private:
     QString m_dir;
 };
 
-} // namespace rewidgets
+} // namespace remarkable_widgets

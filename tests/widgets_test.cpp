@@ -1,6 +1,6 @@
 // The core's tests: the store, the pictures, the page files, the singleton
 #include "pagefile.h"
-#include "rewidgets.h"
+#include "remarkablewidgets.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -14,7 +14,7 @@
 #include <cmath>
 #include <cstdio>
 
-using namespace rewidgets;
+using namespace remarkable_widgets;
 
 static int failures = 0;
 
@@ -236,9 +236,9 @@ int main(int argc, char **argv)
     // The singleton
     {
         const QString xochitl = tmp.path() + "/xochitl";
-        ReWidgets r(tmp.path() + "/data2", tmp.path() + "/cache", xochitl);
+        RemarkableWidgets r(tmp.path() + "/data2", tmp.path() + "/cache", xochitl);
         int changes = 0;
-        QObject::connect(&r, &ReWidgets::changed, [&] { ++changes; });
+        QObject::connect(&r, &RemarkableWidgets::changed, [&] { ++changes; });
         const QString id = r.add(DOC, PAGE, "counter-vertical", 1, 2, 0, 1);
         CHECK(isId(id) && changes == 1 && r.revision() == 1);
         CHECK(r.forPage(DOC, PAGE2).isEmpty());
@@ -295,6 +295,18 @@ int main(int argc, char **argv)
         CHECK(page.open(QIODevice::ReadWrite) && page.setFileTime(QDateTime::currentDateTime().addSecs(1), QFileDevice::FileModificationTime));
         page.close();
         CHECK(r.forPage(DOC, FIXTURE_PAGE)[0].toMap()["value"].toInt() == 5);
+
+        // A picture made before the rename, under the old key: a widget too
+        Widget h = widget("counter-horizontal", FIXTURE_PAGE, 0, 0, 9);
+        h.id = "0a1b2c3d-0000-4000-8000-0000000000bb";
+        QImage old = render(h);
+        old.setText(TEXT_KEY, QString());
+        old.setText(LEGACY_TEXT_KEY, pictureText(h));
+        CHECK(old.save(xochitl + "/" + DOC + "/" + FIXTURE_PAGE + "/" + HORIZONTAL_FILE, "PNG"));
+        CHECK(page.open(QIODevice::ReadWrite) && page.setFileTime(QDateTime::currentDateTime().addSecs(2), QFileDevice::FileModificationTime));
+        page.close();
+        const QVariantList both = r.forPage(DOC, FIXTURE_PAGE);
+        CHECK(both.size() == 2 && both.last().toMap()["value"].toInt() == 9 && both.last().toMap()["type"] == "counter-horizontal");
     }
 
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);

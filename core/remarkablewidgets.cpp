@@ -1,4 +1,4 @@
-#include "rewidgets.h"
+#include "remarkablewidgets.h"
 
 #include "pagefile.h"
 
@@ -11,7 +11,7 @@
 #include <QUrl>
 #include <QUuid>
 
-namespace rewidgets {
+namespace remarkable_widgets {
 
 // Changes with the pictures' drawing, for the cache not to keep old ones
 constexpr int RENDER_VERSION = 7;
@@ -19,7 +19,7 @@ constexpr int RENDER_VERSION = 7;
 // Pictures are read by xochitl once placed: older ones are deleted
 constexpr qint64 CACHE_DAYS = 2;
 
-ReWidgets::ReWidgets(QString dataDir, QString cacheDir, QString xochitlDir, QObject *parent)
+RemarkableWidgets::RemarkableWidgets(QString dataDir, QString cacheDir, QString xochitlDir, QObject *parent)
     : QObject(parent), m_store(std::move(dataDir)), m_cacheDir(std::move(cacheDir)), m_xochitlDir(std::move(xochitlDir))
 {
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &path) {
@@ -32,7 +32,7 @@ ReWidgets::ReWidgets(QString dataDir, QString cacheDir, QString xochitlDir, QObj
     pruneCache();
 }
 
-void ReWidgets::setPlacing(const QString &type)
+void RemarkableWidgets::setPlacing(const QString &type)
 {
     const QString t = isType(type) ? type : QString();
     if (t == m_placing) return;
@@ -40,12 +40,12 @@ void ReWidgets::setPlacing(const QString &type)
     emit placingChanged();
 }
 
-void ReWidgets::requestAdd(const QString &type)
+void RemarkableWidgets::requestAdd(const QString &type)
 {
     setPlacing(type);
 }
 
-void ReWidgets::bump()
+void RemarkableWidgets::bump()
 {
     ++m_revision;
     emit changed();
@@ -56,7 +56,7 @@ static QString pageFile(const QString &xochitlDir, const QString &document, cons
     return QString("%1/%2/%3.rm").arg(xochitlDir, document, page);
 }
 
-void ReWidgets::refresh(const QString &document, const QString &page)
+void RemarkableWidgets::refresh(const QString &document, const QString &page)
 {
     const QString path = pageFile(m_xochitlDir, document, page);
     const QFileInfo info(path);
@@ -77,7 +77,9 @@ void ReWidgets::refresh(const QString &document, const QString &page)
     const QString folder = QString("%1/%2/%3/").arg(m_xochitlDir, document, page);
     for (const PagePicture &p : *pictures) {
         QImageReader reader(folder + p.file);
-        auto w = fromPictureText(reader.text(TEXT_KEY));
+        QString text = reader.text(TEXT_KEY);
+        if (text.isEmpty()) text = reader.text(LEGACY_TEXT_KEY);
+        auto w = fromPictureText(text);
         if (!w) continue;
         // A picture copied on the same page: another widget
         if (ids.contains(w->id))
@@ -95,7 +97,7 @@ void ReWidgets::refresh(const QString &document, const QString &page)
     m_store.setPage(document, page, widgets, written);
 }
 
-void ReWidgets::watch(const QString &document, const QString &page)
+void RemarkableWidgets::watch(const QString &document, const QString &page)
 {
     const QString path = pageFile(m_xochitlDir, document, page);
     const QString folder = QFileInfo(path).path();
@@ -107,7 +109,7 @@ void ReWidgets::watch(const QString &document, const QString &page)
     if (QFileInfo(folder).isDir() && !m_watcher.directories().contains(folder)) m_watcher.addPath(folder);
 }
 
-QVariantList ReWidgets::forPage(const QString &document, const QString &page)
+QVariantList RemarkableWidgets::forPage(const QString &document, const QString &page)
 {
     QVariantList out;
     if (!isId(document) || !isId(page)) return out;
@@ -125,27 +127,27 @@ QVariantList ReWidgets::forPage(const QString &document, const QString &page)
     return out;
 }
 
-QVariantList ReWidgets::kinds() const
+QVariantList RemarkableWidgets::kinds() const
 {
     QVariantList out;
-    for (const Kind &k : rewidgets::kinds()) out.append(QVariantMap { { "type", k.type }, { "label", k.label } });
+    for (const Kind &k : remarkable_widgets::kinds()) out.append(QVariantMap { { "type", k.type }, { "label", k.label } });
     return out;
 }
 
-QString ReWidgets::label(const QString &type) const
+QString RemarkableWidgets::label(const QString &type) const
 {
-    for (const Kind &k : rewidgets::kinds())
+    for (const Kind &k : remarkable_widgets::kinds())
         if (k.type == type) return k.label;
     return {};
 }
 
-int ReWidgets::next(const QString &type, int value, const QString &action) const
+int RemarkableWidgets::next(const QString &type, int value, const QString &action) const
 {
     const qint64 today = QDate(1970, 1, 1).daysTo(QDate::currentDate());
-    return rewidgets::next(type, value, action, today);
+    return remarkable_widgets::next(type, value, action, today);
 }
 
-QString ReWidgets::add(const QString &document, const QString &page, const QString &type, double x, double y,
+QString RemarkableWidgets::add(const QString &document, const QString &page, const QString &type, double x, double y,
     int layer, double scale)
 {
     Widget w;
@@ -160,7 +162,7 @@ QString ReWidgets::add(const QString &document, const QString &page, const QStri
     return id;
 }
 
-bool ReWidgets::update(const QString &document, const QString &id, int value, double x, double y, double scale)
+bool RemarkableWidgets::update(const QString &document, const QString &id, int value, double x, double y, double scale)
 {
     for (Widget w : m_store.widgets(document))
         if (w.id == id) {
@@ -175,21 +177,21 @@ bool ReWidgets::update(const QString &document, const QString &id, int value, do
     return false;
 }
 
-bool ReWidgets::forget(const QString &document, const QString &id)
+bool RemarkableWidgets::forget(const QString &document, const QString &id)
 {
     const bool ok = m_store.remove(document, id);
     if (ok) bump();
     return ok;
 }
 
-QString ReWidgets::picture(const QString &id, const QString &type, int value, double scale)
+QString RemarkableWidgets::picture(const QString &id, const QString &type, int value, double scale)
 {
     if (!isId(id) || !isType(type)) return {};
     Widget w;
     w.id = id;
     w.type = type;
     w.value = normalize(type, value);
-    w.scale = rewidgets::clampScale(scale);
+    w.scale = remarkable_widgets::clampScale(scale);
     const QString path = QString("%1/%2-%3-%4-r%5.png")
                              .arg(m_cacheDir, id)
                              .arg(w.value)
@@ -206,17 +208,17 @@ QString ReWidgets::picture(const QString &id, const QString &type, int value, do
     return QUrl::fromLocalFile(path).toString();
 }
 
-QSizeF ReWidgets::size(const QString &type, double scale) const
+QSizeF RemarkableWidgets::size(const QString &type, double scale) const
 {
     return geometry(type, scale).size;
 }
 
-double ReWidgets::clampScale(double scale) const
+double RemarkableWidgets::clampScale(double scale) const
 {
-    return rewidgets::clampScale(scale);
+    return remarkable_widgets::clampScale(scale);
 }
 
-void ReWidgets::pruneCache()
+void RemarkableWidgets::pruneCache()
 {
     const QDateTime old = QDateTime::currentDateTime().addDays(-CACHE_DAYS);
     const auto files = QDir(m_cacheDir).entryInfoList({ "*.png", "*.part" }, QDir::Files);
@@ -224,9 +226,9 @@ void ReWidgets::pruneCache()
         if (f.lastModified() < old) QFile::remove(f.filePath());
 }
 
-void ReWidgets::log(const QString &message) const
+void RemarkableWidgets::log(const QString &message) const
 {
-    qInfo("[reWidgets] %s", qUtf8Printable(message));
+    qInfo("[remarkable-widgets] %s", qUtf8Printable(message));
 }
 
-} // namespace rewidgets
+} // namespace remarkable_widgets

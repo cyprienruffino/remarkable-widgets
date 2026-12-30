@@ -1,4 +1,4 @@
-// The QML singleton (ReWidgets, in rewidgets 1.0): the widgets of pages and
+// The QML singleton (RemarkableWidgets, in remarkable.widgets 1.0): the widgets of pages and
 // their pictures, for the overlay.
 //
 // A page's widgets are its pictures carrying a widget (pictureText): what
@@ -16,9 +16,9 @@
 #include <QSet>
 #include <QVariant>
 
-namespace rewidgets {
+namespace remarkable_widgets {
 
-class ReWidgets : public QObject {
+class RemarkableWidgets : public QObject {
     Q_OBJECT
     // Changes with every change of the widgets, for bindings
     Q_PROPERTY(int revision READ revision NOTIFY changed)
@@ -27,7 +27,7 @@ class ReWidgets : public QObject {
     Q_PROPERTY(QString placing READ placing WRITE setPlacing NOTIFY placingChanged)
 
 public:
-    ReWidgets(QString dataDir, QString cacheDir, QString xochitlDir, QObject *parent = nullptr);
+    RemarkableWidgets(QString dataDir, QString cacheDir, QString xochitlDir, QObject *parent = nullptr);
 
     int revision() const { return m_revision; }
     QString placing() const { return m_placing; }
@@ -76,4 +76,4 @@ private:
     int m_revision = 0;
 };
 
-} // namespace rewidgets
+} // namespace remarkable_widgets

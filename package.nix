@@ -1,4 +1,4 @@
-# reWidgets: the xovi extension (rewidgets.so), with its core and the
+# remarkable-widgets: the xovi extension (remarkable-widgets.so), with its core and the
 # overlay's QML compiled in.
 #
 # For reNix (https://github.com/cyprienruffino/reNix), which calls it with
@@ -24,7 +24,7 @@ let
   ];
 in
 mkXochitlLibrary {
-  pname = "rewidgets";
+  pname = "remarkable-widgets";
   version = "0.1.0";
   inherit src;
   nativeBuildInputs = [ python3 ];
@@ -34,14 +34,14 @@ mkXochitlLibrary {
     # The QML's data, up to the code registering it (main.cpp does)
     ${qtTools}/rcc --no-compress -g cpp resources.qrc -o resources.full.cpp
     sed '/#ifdef _MSC_VER/,/#endif/d' resources.full.cpp | sed -n '/#ifdef/q;p' > xovi/resources.cpp
-    (cd xovi && python3 ${xovi}/util/xovigen.py -o xovi.cpp -H xovi.h rewidgets.xovi)
-    ${qtTools}/moc core/rewidgets.h -o core/moc_rewidgets.cpp
+    (cd xovi && python3 ${xovi}/util/xovigen.py -o xovi.cpp -H xovi.h remarkable-widgets.xovi)
+    ${qtTools}/moc core/remarkablewidgets.h -o core/moc_remarkablewidgets.cpp
     $CXX -std=c++17 -O2 -fPIC -shared -DQT_NO_DEBUG ${toString includes} -Icore -Ixovi \
-      -o rewidgets.so xovi/xovi.cpp xovi/main.cpp core/widgets.cpp core/pagefile.cpp core/rewidgets.cpp core/moc_rewidgets.cpp
+      -o remarkable-widgets.so xovi/xovi.cpp xovi/main.cpp core/widgets.cpp core/pagefile.cpp core/remarkablewidgets.cpp core/moc_remarkablewidgets.cpp
 
     # Qt's symbols are left undefined on purpose; the extension's own would
     # only fail when xochitl loads it, crashing xochitl
-    if $NM -D -C --undefined-only rewidgets.so | grep rewidgets; then
+    if $NM -D -C --undefined-only remarkable-widgets.so | grep remarkable_widgets; then
       echo "Undefined symbols of the extension's own" >&2
       exit 1
     fi
@@ -51,7 +51,7 @@ mkXochitlLibrary {
 
   installPhase = ''
     runHook preInstall
-    install -Dm644 rewidgets.so $out/rewidgets.so
+    install -Dm644 remarkable-widgets.so $out/remarkable-widgets.so
     runHook postInstall
   '';
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(rewidgets LANGUAGES CXX)
+project(remarkable_widgets LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,7 +9,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 
 # The extension itself is built by package.nix, against xochitl's Qt; this
 # builds its core and its tests on a computer
-add_library(core STATIC core/widgets.cpp core/pagefile.cpp core/rewidgets.cpp core/rewidgets.h)
+add_library(core STATIC core/widgets.cpp core/pagefile.cpp core/remarkablewidgets.cpp core/remarkablewidgets.h)
 target_include_directories(core PUBLIC core)
 target_link_libraries(core PUBLIC Qt6::Core Qt6::Gui)
 

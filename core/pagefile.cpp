@@ -7,7 +7,7 @@
 #include <cstring>
 #include <limits>
 
-namespace rewidgets {
+namespace remarkable_widgets {
 
 namespace {
 
@@ -241,4 +241,4 @@ std::optional<QList<PagePicture>> readPage(const QString &path)
     return parsePage(f.readAll());
 }
 
-} // namespace rewidgets
+} // namespace remarkable_widgets

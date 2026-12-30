@@ -8,7 +8,7 @@ AFFECT /qml/device/view/documentview/DeviceSceneView.qml
             Loader {
                 anchors.fill: parent
                 z: 10
-                source: "qrc:/rewidgets/Overlay.qml"
+                source: "qrc:/remarkable-widgets/Overlay.qml"
                 onLoaded: item.view = root
             }
         }
@@ -20,7 +20,7 @@ END AFFECT
 ; page of the menu's StackView, as xochitl's own submenus are: the menu's
 ; button then goes back
 AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
-    IMPORT rewidgets 1.0
+    IMPORT remarkable.widgets 1.0
     TRAVERSE ToolbarTool > Component#settingsComponent > ColumnLayout#content
         LOCATE AFTER ALL
         INSERT {
@@ -28,13 +28,13 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
                 Layout.fillWidth: true
             }
             ArkControls.FoldoutItem {
-                objectName: "rewidgetsMenuButton"
+                objectName: "remarkableWidgetsMenuButton"
                 Layout.fillWidth: true
                 focusPolicy: Qt.NoFocus
                 antialiasing: root.antialiasing
                 iconSource: "qrc:/ark/icons/puzzle"
                 label: "Widgets"
-                onClicked: stackView.push(rewidgetsMenu)
+                onClicked: stackView.push(remarkableWidgetsMenu)
             }
         }
     END TRAVERSE
@@ -42,11 +42,11 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
         LOCATE AFTER ALL
         INSERT {
             Component {
-                id: rewidgetsMenu
+                id: remarkableWidgetsMenu
                 ColumnLayout {
                     spacing: 0
                     Repeater {
-                        model: ReWidgets.kinds()
+                        model: RemarkableWidgets.kinds()
                         delegate: ArkControls.FoldoutItem {
                             required property var modelData
                             Layout.fillWidth: true
@@ -58,7 +58,7 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
                             // The overlay then waits for a tap on the page
                             onClicked: {
                                 root.toolbar.closeFoldout();
-                                ReWidgets.requestAdd(modelData.type);
+                                RemarkableWidgets.requestAdd(modelData.type);
                             }
                         }
                     }

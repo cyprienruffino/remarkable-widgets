@@ -14,7 +14,7 @@
 #include <QSaveFile>
 #include <QUuid>
 
-namespace rewidgets {
+namespace remarkable_widgets {
 
 QList<Kind> kinds()
 {
@@ -385,4 +385,4 @@ bool Store::setPage(const QString &document, const QString &page, const QList<Wi
     return save(document, data);
 }
 
-} // namespace rewidgets
+} // namespace remarkable_widgets

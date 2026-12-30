@@ -1,5 +1,5 @@
-// reWidgets' overlay, over a page of xochitl's document view
-// (DeviceSceneView, which xovi/rewidgets.qmd patches to load it).
+// remarkable-widgets' overlay, over a page of xochitl's document view
+// (DeviceSceneView, which xovi/remarkable-widgets.qmd patches to load it).
 //
 // A widget is a picture on the page, placed by xochitl: documents, their
 // exports and other devices show it as it is. Here, each widget responds to
@@ -9,7 +9,7 @@
 // over widgets.
 import QtQuick
 import ark.controls as ArkControls
-import rewidgets 1.0
+import remarkable.widgets 1.0
 
 Item {
     id: overlay
@@ -32,17 +32,17 @@ Item {
     property string selectedId: ""
     property var preview: null
 
-    readonly property var widgets: (ReWidgets.revision, ready) ? ReWidgets.forPage(documentId, pageId) : []
+    readonly property var widgets: (RemarkableWidgets.revision, ready) ? RemarkableWidgets.forPage(documentId, pageId) : []
     readonly property var selected: selectedId !== "" ? widgets.find(w => w.id === selectedId) || null : null
-    readonly property bool placing: ReWidgets.placing !== "" && ready && view.visible
+    readonly property bool placing: RemarkableWidgets.placing !== "" && ready && view.visible
 
     onPageIdChanged: {
-        ReWidgets.placing = "";
+        RemarkableWidgets.placing = "";
         deselect();
     }
     onSelectedChanged: if (selectedId !== "" && !selected) deselect()
     onPlacingChanged: if (placing) deselect()
-    Component.onDestruction: ReWidgets.placing = ""
+    Component.onDestruction: RemarkableWidgets.placing = ""
 
     function widgetById(id) {
         return widgets.find(w => w.id === id);
@@ -68,9 +68,9 @@ Item {
 
     // Places the picture of w showing value, in w's layer
     function place(w, value) {
-        const url = ReWidgets.picture(w.id, w.type, value, w.scale);
+        const url = RemarkableWidgets.picture(w.id, w.type, value, w.scale);
         if (url === "") {
-            ReWidgets.log("no picture for " + w.type);
+            RemarkableWidgets.log("no picture for " + w.type);
             return;
         }
         const layer = layerOf(w);
@@ -85,7 +85,7 @@ Item {
     // A tap on w doing action (one of its zones')
     function tapped(w, action) {
         const p = Object.assign({}, pending);
-        p[w.id] = ReWidgets.next(w.type, valueOf(w), action);
+        p[w.id] = RemarkableWidgets.next(w.type, valueOf(w), action);
         pending = p;
         settle.restart();
     }
@@ -99,7 +99,7 @@ Item {
     // Adds a widget of type centered on point (of the view)
     function addWidget(type, point) {
         const center = tileManager.viewToScene(point);
-        const id = ReWidgets.add(documentId, pageId, type, center.x, center.y, controller.currentLayer, 1);
+        const id = RemarkableWidgets.add(documentId, pageId, type, center.x, center.y, controller.currentLayer, 1);
         if (id === "") return;
         place({ id: id, type: type, x: center.x, y: center.y, layer: controller.currentLayer, scale: 1 }, 0);
     }
@@ -152,13 +152,13 @@ Item {
                 worker.restart();
                 return;
             } else {
-                ReWidgets.log("the picture of widget " + w.id + " wasn't found: moved, or deleted");
+                RemarkableWidgets.log("the picture of widget " + w.id + " wasn't found: moved, or deleted");
             }
             if (job.op === "replace") {
                 const value = job.value !== undefined ? job.value : w.value;
                 const to = job.to || { x: w.x, y: w.y, scale: w.scale };
                 overlay.place(Object.assign({}, w, { x: to.x, y: to.y, scale: to.scale }), value);
-                ReWidgets.update(overlay.documentId, w.id, value, to.x, to.y, to.scale);
+                RemarkableWidgets.update(overlay.documentId, w.id, value, to.x, to.y, to.scale);
                 if (overlay.pending[w.id] === value) {
                     const p = Object.assign({}, overlay.pending);
                     delete p[w.id];
@@ -166,7 +166,7 @@ Item {
                 }
                 if (job.to && overlay.preview && overlay.selectedId === w.id) overlay.preview = null;
             } else {
-                ReWidgets.forget(overlay.documentId, w.id);
+                RemarkableWidgets.forget(overlay.documentId, w.id);
             }
             overlay.queue = overlay.queue.slice(1);
             if (overlay.queue.length > 0) worker.restart();
@@ -242,7 +242,7 @@ Item {
                 color: "white"
                 Image {
                     anchors.fill: parent
-                    source: widget.value !== undefined ? ReWidgets.picture(widget.w.id, widget.w.type, widget.value, widget.w.scale) : ""
+                    source: widget.value !== undefined ? RemarkableWidgets.picture(widget.w.id, widget.w.type, widget.value, widget.w.scale) : ""
                     smooth: true
                 }
             }
@@ -257,7 +257,7 @@ Item {
 
         readonly property var w: overlay.selected
         readonly property var at: overlay.preview || (w ? { x: w.x, y: w.y, scale: w.scale } : null)
-        readonly property size size: w && at ? ReWidgets.size(w.type, at.scale) : Qt.size(0, 0)
+        readonly property size size: w && at ? RemarkableWidgets.size(w.type, at.scale) : Qt.size(0, 0)
         readonly property rect box: w && at ? (overlay.tileManager.sceneToViewTransform, overlay.viewRect(at.x, at.y, size.width, size.height))
                                             : Qt.rect(0, 0, 0, 0)
         // View pixels per page unit
@@ -302,7 +302,7 @@ Item {
             width: selection.box.width
             height: selection.box.height
             visible: overlay.preview !== null
-            source: selection.w && overlay.preview ? ReWidgets.picture(selection.w.id, selection.w.type, overlay.valueOf(selection.w), selection.w.scale) : ""
+            source: selection.w && overlay.preview ? RemarkableWidgets.picture(selection.w.id, selection.w.type, overlay.valueOf(selection.w), selection.w.scale) : ""
             smooth: true
         }
 
@@ -396,12 +396,12 @@ Item {
                     overlay.preview = { x: start.x + t.x / selection.k, y: start.y + t.y / selection.k, scale: start.scale };
                     return;
                 }
-                const size = ReWidgets.size(selection.w.type, start.scale);
+                const size = RemarkableWidgets.size(selection.w.type, start.scale);
                 // The size the corner asks for, its sides in proportion
                 const grow = Math.max((size.width + corner.h * t.x / selection.k) / size.width,
                                       (size.height + corner.v * t.y / selection.k) / size.height);
-                const scale = ReWidgets.clampScale(start.scale * grow);
-                const now = ReWidgets.size(selection.w.type, scale);
+                const scale = RemarkableWidgets.clampScale(start.scale * grow);
+                const now = RemarkableWidgets.size(selection.w.type, scale);
                 overlay.preview = { x: start.x + corner.h * (now.width - size.width) / 2,
                                     y: start.y + corner.v * (now.height - size.height) / 2, scale: scale };
             }
@@ -450,8 +450,8 @@ Item {
             acceptedDevices: PointerDevice.TouchScreen
             gesturePolicy: TapHandler.WithinBounds
             onTapped: (point) => {
-                const type = ReWidgets.placing;
-                ReWidgets.placing = "";
+                const type = RemarkableWidgets.placing;
+                RemarkableWidgets.placing = "";
                 overlay.addWidget(type, point.position);
             }
         }
@@ -471,13 +471,13 @@ Item {
                     id: hint
                     anchors.centerIn: parent
                     font.pixelSize: 28
-                    text: "Tap where to put the " + ReWidgets.label(ReWidgets.placing).toLowerCase()
+                    text: "Tap where to put the " + RemarkableWidgets.label(RemarkableWidgets.placing).toLowerCase()
                 }
             }
 
             Pill {
                 text: "Cancel"
-                onClicked: ReWidgets.placing = ""
+                onClicked: RemarkableWidgets.placing = ""
             }
         }
     }

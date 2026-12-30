@@ -27,7 +27,7 @@
 
 #include <optional>
 
-namespace rewidgets {
+namespace remarkable_widgets {
 
 struct PagePicture {
     QString file; // its file, in the page's folder (<document>/<page>/)
@@ -40,4 +40,4 @@ struct PagePicture {
 std::optional<QList<PagePicture>> parsePage(const QByteArray &data);
 std::optional<QList<PagePicture>> readPage(const QString &path);
 
-} // namespace rewidgets
+} // namespace remarkable_widgets
