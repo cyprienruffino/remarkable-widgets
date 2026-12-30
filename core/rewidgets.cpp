@@ -2,6 +2,7 @@
 
 #include "pagefile.h"
 
+#include <QDate>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -13,7 +14,7 @@
 namespace rewidgets {
 
 // Changes with the pictures' drawing, for the cache not to keep old ones
-constexpr int RENDER_VERSION = 6;
+constexpr int RENDER_VERSION = 7;
 
 // Pictures are read by xochitl once placed: older ones are deleted
 constexpr qint64 CACHE_DAYS = 2;
@@ -115,12 +116,33 @@ QVariantList ReWidgets::forPage(const QString &document, const QString &page)
     for (const Widget &w : m_store.widgets(document)) {
         if (w.page != page) continue;
         const Geometry g = geometry(w.type, w.scale);
+        QVariantList zones;
+        for (const Zone &z : g.zones) zones.append(QVariantMap { { "rect", z.rect }, { "action", z.action } });
         out.append(QVariantMap { { "id", w.id }, { "type", w.type }, { "x", w.x }, { "y", w.y },
-            { "value", w.value }, { "layer", w.layer }, { "scale", w.scale },
-            { "width", g.size.width() }, { "height", g.size.height() },
-            { "minus", g.minus }, { "field", g.field }, { "plus", g.plus } });
+            { "value", normalize(w.type, w.value) }, { "layer", w.layer }, { "scale", w.scale },
+            { "width", g.size.width() }, { "height", g.size.height() }, { "zones", zones } });
     }
     return out;
+}
+
+QVariantList ReWidgets::kinds() const
+{
+    QVariantList out;
+    for (const Kind &k : rewidgets::kinds()) out.append(QVariantMap { { "type", k.type }, { "label", k.label } });
+    return out;
+}
+
+QString ReWidgets::label(const QString &type) const
+{
+    for (const Kind &k : rewidgets::kinds())
+        if (k.type == type) return k.label;
+    return {};
+}
+
+int ReWidgets::next(const QString &type, int value, const QString &action) const
+{
+    const qint64 today = QDate(1970, 1, 1).daysTo(QDate::currentDate());
+    return rewidgets::next(type, value, action, today);
 }
 
 QString ReWidgets::add(const QString &document, const QString &page, const QString &type, double x, double y,
@@ -142,7 +164,7 @@ bool ReWidgets::update(const QString &document, const QString &id, int value, do
 {
     for (Widget w : m_store.widgets(document))
         if (w.id == id) {
-            w.value = value;
+            w.value = normalize(w.type, value);
             w.x = x;
             w.y = y;
             w.scale = scale;
@@ -166,11 +188,11 @@ QString ReWidgets::picture(const QString &id, const QString &type, int value, do
     Widget w;
     w.id = id;
     w.type = type;
-    w.value = value;
+    w.value = normalize(type, value);
     w.scale = rewidgets::clampScale(scale);
     const QString path = QString("%1/%2-%3-%4-r%5.png")
                              .arg(m_cacheDir, id)
-                             .arg(value)
+                             .arg(w.value)
                              .arg(qRound(w.scale * 1000))
                              .arg(RENDER_VERSION);
     if (!QFile::exists(path)) {

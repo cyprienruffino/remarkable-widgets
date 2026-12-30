@@ -115,40 +115,72 @@ int main(int argc, char **argv)
         CHECK(s.widgets(DOC).size() == 1 && s.changed(DOC, PAGE) > 1234);
     }
 
-    // The pictures: their size, ink in the field and both buttons, at sizes
+    // The pictures, of every type and at sizes: their size, their parts,
+    // and a picture for each value
     for (const QString &type : types())
         for (const double scale : { 1.0, 0.5, 2.0 }) {
             const Geometry g = geometry(type, scale);
-            Widget w = widget(type, PAGE, 0, 0, 42, 0, scale);
+            Widget w = widget(type, PAGE, 0, 0, 0, 0, scale);
             w.id = WIDGET;
             const QImage img = render(w);
-            CHECK(img.size() == g.size);
+            CHECK(!g.size.isEmpty() && img.size() == g.size && !g.zones.isEmpty());
             // Next to transparent but for its lines, and nowhere quite
-            const int a = qAlpha(img.pixel(int(g.plus.center().x() + 20 * scale), int(g.plus.center().y() + 20 * scale)));
+            const int a = qAlpha(img.pixel(1, 1));
             CHECK(a > 0 && a < 10);
             bool clear = false;
             for (int y = 0; y < img.height(); ++y)
                 for (int x = 0; x < img.width(); ++x) clear |= qAlpha(img.pixel(x, y)) == 0;
             CHECK(!clear);
-            const double m = 8 * scale;
-            CHECK(ink(img, g.field.adjusted(m, m, -m, -m)) > 100 * scale * scale);
-            CHECK(ink(img, g.minus.adjusted(m, m, -m, -m)) > 50 * scale * scale);
-            CHECK(ink(img, g.plus.adjusted(m, m, -m, -m)) > ink(img, g.minus.adjusted(m, m, -m, -m)));
+            CHECK(ink(img, QRectF(QPointF(0, 0), QSizeF(g.size))) > 100 * scale * scale);
             // Parts inside the picture, apart
             const QRectF all(QPointF(0, 0), QSizeF(g.size));
-            CHECK(all.contains(g.minus) && all.contains(g.field) && all.contains(g.plus));
-            CHECK(!g.minus.intersects(g.field) && !g.plus.intersects(g.field));
-            // Long values fit in the field
-            w.value = -123456;
-            const QImage big = render(w);
-            CHECK(ink(big, g.field.adjusted(m, m, -m, -m)) > 100 * scale * scale);
+            for (qsizetype i = 0; i < g.zones.size(); ++i) {
+                CHECK(all.contains(g.zones[i].rect));
+                for (qsizetype j = i + 1; j < g.zones.size(); ++j)
+                    CHECK(!g.zones[i].rect.intersects(g.zones[j].rect));
+            }
+            // A tap on any part changes the picture, or would from another value
+            for (const Zone &z : g.zones) {
+                Widget after = w;
+                after.value = next(type, w.value, z.action, 20000);
+                if (after.value == w.value) after.value = next(type, 3, z.action, 20000);
+                CHECK(after.value != w.value || type == "tally");
+                if (after.value != w.value) CHECK(render(after) != img);
+            }
         }
+    // Unknown types: no geometry, a picture all the same
+    CHECK(geometry("slider").size.isEmpty() && geometry("slider").zones.isEmpty());
+    CHECK(!render(widget("slider", PAGE, 0, 0)).isNull());
+    // Long values fit in a counter's field
+    {
+        Widget w = widget("counter-horizontal", PAGE, 0, 0, -123456);
+        const QImage big = render(w);
+        CHECK(ink(big, QRectF(105 * 1.5 + 8, 5 * 1.5 + 8, 140 * 1.5 - 16, 90 * 1.5 - 16)) > 100);
+    }
     // 50% bigger than the base sizes, at scale 1; scaled, the parts too
     CHECK(geometry("counter-horizontal").size == QSize(525, 150) && geometry("counter-vertical").size == QSize(225, 480));
     CHECK(geometry("counter-horizontal", 2).size == QSize(1050, 300));
-    CHECK(geometry("counter-horizontal", 2).plus == QRectF(255 * 3, 5 * 3, 90 * 3, 90 * 3));
-    CHECK(geometry("counter-horizontal").minus.center().x() < geometry("counter-horizontal").plus.center().x());
-    CHECK(geometry("counter-vertical").plus.center().y() < geometry("counter-vertical").minus.center().y());
+    CHECK(geometry("counter-horizontal", 2).zone("plus") == QRectF(255 * 3, 5 * 3, 90 * 3, 90 * 3));
+    CHECK(geometry("counter-horizontal").zone("minus").center().x() < geometry("counter-horizontal").zone("plus").center().x());
+    CHECK(geometry("counter-vertical").zone("plus").center().y() < geometry("counter-vertical").zone("minus").center().y());
+    CHECK(geometry("checkbox").zone("nope").isEmpty());
+
+    // Taps
+    CHECK(next("counter-horizontal", 3, "minus", 0) == 2 && next("counter-vertical", 3, "plus", 0) == 4);
+    CHECK(next("counter-horizontal", 0, "minus", 0) == -1);
+    CHECK(next("checkbox", 0, "toggle", 0) == 1 && next("checkbox", 1, "toggle", 0) == 0 && normalize("checkbox", 5) == 1);
+    CHECK(next("cycle", 0, "cycle", 0) == 1 && next("cycle", 1, "cycle", 0) == 2 && next("cycle", 2, "cycle", 0) == 0);
+    CHECK(normalize("cycle", -1) == 2 && normalize("cycle", 7) == 1 && cycleLabels().size() == 3);
+    CHECK(next("track", 0, "set:3", 0) == 3 && next("track", 3, "set:3", 0) == 2 && next("track", 1, "set:1", 0) == 0);
+    CHECK(next("track", 4, "set:2", 0) == 2 && next("track", 0, "set:9", 0) == 5 && next("track", 2, "set:x", 0) == 2);
+    CHECK(normalize("track", -1) == 0 && normalize("track", 99) == 5);
+    CHECK(next("tally", 0, "minus", 0) == 0 && next("tally", 4, "plus", 0) == 5 && next("tally", 4, "minus", 0) == 3);
+    CHECK(next("date", 0, "stamp", 20000) == 20000 && next("date", 19000, "stamp", 20000) == 20000 && normalize("date", -4) == 0);
+    CHECK(next("checkbox", 1, "plus", 0) == 1 && next("counter-horizontal", 5, "", 0) == 5);
+    // Many marks, as a number
+    CHECK(render(widget("tally", PAGE, 0, 0, 21)) != render(widget("tally", PAGE, 0, 0, 20)));
+    // Kinds: a label each
+    CHECK(kinds().size() == types().size() && kinds()[2].label == "Checkbox");
     CHECK(clampScale(0) == 1 && clampScale(-2) == 1 && clampScale(std::nan("")) == 1 && clampScale(0.01) == MIN_SCALE);
 
     // The text pictures carry, through a PNG
@@ -211,7 +243,15 @@ int main(int argc, char **argv)
         CHECK(isId(id) && changes == 1 && r.revision() == 1);
         CHECK(r.forPage(DOC, PAGE2).isEmpty());
         const QVariantList l = r.forPage(DOC, PAGE);
-        CHECK(l.size() == 1 && l[0].toMap()["width"].toDouble() == 225 && l[0].toMap()["plus"].toRectF() == geometry("counter-vertical").plus);
+        CHECK(l.size() == 1 && l[0].toMap()["width"].toDouble() == 225);
+        const QVariantList zones = l[0].toMap()["zones"].toList();
+        CHECK(zones.size() == 2 && zones[0].toMap()["action"] == "minus"
+            && zones[0].toMap()["rect"].toRectF() == geometry("counter-vertical").zone("minus"));
+        CHECK(r.label("date") == "Date stamp" && r.label("nope").isEmpty() && r.kinds().size() == types().size());
+        CHECK(r.next("track", 2, "set:2") == 1 && r.next("date", 0, "stamp") > 20000);
+        // Values stored as their type allows
+        const QString box = r.add(DOC, PAGE2, "checkbox", 0, 0, 0, 1);
+        CHECK(r.update(DOC, box, 9, 0, 0, 1) && r.forPage(DOC, PAGE2)[0].toMap()["value"].toInt() == 1);
         CHECK(r.update(DOC, id, 7, 5, 6, 2));
         const QVariantMap m = r.forPage(DOC, PAGE)[0].toMap();
         CHECK(m["value"].toInt() == 7 && m["x"].toDouble() == 5 && m["scale"].toDouble() == 2 && m["width"].toDouble() == 450);
@@ -222,7 +262,7 @@ int main(int argc, char **argv)
         CHECK(carried && carried->id == id && carried->value == 7);
         CHECK(r.picture(id, "counter-vertical", 7, 2) == url);
         CHECK(r.picture(id, "nope", 1, 1).isEmpty() && r.picture("../x", "counter-vertical", 1, 1).isEmpty());
-        CHECK(r.forget(DOC, id) && changes == 3 && r.forPage(DOC, PAGE).isEmpty());
+        CHECK(r.forget(DOC, id) && changes == 5 && r.forPage(DOC, PAGE).isEmpty());
 
         r.setPlacing("counter-horizontal");
         CHECK(r.placing() == "counter-horizontal");

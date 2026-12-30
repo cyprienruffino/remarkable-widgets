@@ -82,9 +82,10 @@ Item {
         controller.insertImageFileAsSceneItem(url, Qt.point(w.x, w.y));
     }
 
-    function tapped(w, step) {
+    // A tap on w doing action (one of its zones')
+    function tapped(w, action) {
         const p = Object.assign({}, pending);
-        p[w.id] = valueOf(w) + step;
+        p[w.id] = ReWidgets.next(w.type, valueOf(w), action);
         pending = p;
         settle.restart();
     }
@@ -108,10 +109,16 @@ Item {
         id: settle
         interval: 700
         onTriggered: {
-            for (const id in overlay.pending) {
-                if (overlay.widgetById(id) && !overlay.queue.some(j => j.id === id && j.op === "replace" && j.value === overlay.pending[id]))
-                    overlay.enqueue({ op: "replace", id: id, value: overlay.pending[id], to: null });
+            const p = Object.assign({}, overlay.pending);
+            for (const id in p) {
+                const w = overlay.widgetById(id);
+                const queued = overlay.queue.some(j => j.id === id);
+                // Back to the value its picture shows: nothing to replace
+                if (w && p[id] === w.value && !queued) delete p[id];
+                else if (w && !overlay.queue.some(j => j.id === id && j.op === "replace" && j.value === p[id]))
+                    overlay.enqueue({ op: "replace", id: id, value: p[id], to: null });
             }
+            overlay.pending = p;
         }
     }
 
@@ -134,10 +141,10 @@ Item {
             // As xochitl does before selecting a picture tapped: a selection
             // left (the picture placed last is selected) prevents it
             if (overlay.controller.selectionItemCount > 0) overlay.controller.clearSelectedItems();
-            // At its center, or at its signs' (never transparent)
+            // At its center, or at its parts'
             const left = w.x - w.width / 2, top = w.y - w.height / 2;
             const at = r => Qt.point(left + r.x + r.width / 2, top + r.y + r.height / 2);
-            const found = [Qt.point(w.x, w.y), at(w.minus), at(w.plus)]
+            const found = [Qt.point(w.x, w.y)].concat(w.zones.map(z => at(z.rect)))
                 .some(p => overlay.controller.selectImageAtPoint(p, layer));
             if (found) {
                 overlay.controller.deleteSelectedItems(layer);
@@ -211,15 +218,15 @@ Item {
                 return p.x >= q.x && p.x <= q.x + q.width && p.y >= q.y && p.y <= q.y + q.height;
             }
 
-            // Taps on its buttons, a long press anywhere on it
+            // Taps on its parts, a long press anywhere on it
             TapHandler {
                 enabled: !overlay.placing
                 acceptedDevices: PointerDevice.TouchScreen
                 gesturePolicy: TapHandler.WithinBounds
                 onTapped: (point) => {
                     if (overlay.selectedId === widget.w.id) return;
-                    if (widget.inside(widget.w.minus, point.position)) overlay.tapped(widget.w, -1);
-                    else if (widget.inside(widget.w.plus, point.position)) overlay.tapped(widget.w, 1);
+                    const z = widget.w.zones.find(z => widget.inside(z.rect, point.position));
+                    if (z) overlay.tapped(widget.w, z.action);
                 }
                 onLongPressed: {
                     overlay.preview = null;
@@ -227,24 +234,16 @@ Item {
                 }
             }
 
-            // The value tapped, until its picture is there
+            // The value tapped, until its picture is there: that picture, over
+            // the old one
             Rectangle {
-                readonly property rect r: widget.part(widget.w.field)
+                anchors.fill: parent
                 visible: widget.value !== undefined
-                x: r.x + 3 * widget.k
-                y: r.y + 3 * widget.k
-                width: r.width - 6 * widget.k
-                height: r.height - 6 * widget.k
                 color: "white"
-                Text {
-                    anchors.centerIn: parent
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 8
-                    font.pixelSize: parent.height * 0.62
-                    font.bold: true
-                    text: widget.value !== undefined ? widget.value : ""
+                Image {
+                    anchors.fill: parent
+                    source: widget.value !== undefined ? ReWidgets.picture(widget.w.id, widget.w.type, widget.value, widget.w.scale) : ""
+                    smooth: true
                 }
             }
         }
@@ -472,7 +471,7 @@ Item {
                     id: hint
                     anchors.centerIn: parent
                     font.pixelSize: 28
-                    text: "Tap where to put the " + (ReWidgets.placing === "counter-vertical" ? "vertical" : "horizontal") + " counter"
+                    text: "Tap where to put the " + ReWidgets.label(ReWidgets.placing).toLowerCase()
                 }
             }
 

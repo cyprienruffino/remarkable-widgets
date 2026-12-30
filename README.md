@@ -12,11 +12,20 @@ In a document, **Widgets**, in the toolbar's menu (**...**), offers:
 
 - **Horizontal counter**: a value between − and + buttons.
 - **Vertical counter**: + above the value, − below it.
+- **Checkbox**: a tap checks it, another unchecks it.
+- **Status tag**: a tap moves it on, from *To do* to *Doing* to *Done*,
+  then back to *To do*.
+- **Track boxes**: five boxes, filled up to the one tapped; tapping the
+  last one filled empties it.
+- **Tally**: a tap on the marks adds one, in groups of five; − removes
+  one. Past 20, the count shows as a number.
+- **Date stamp**: a tap writes today's date in it (again on a later day,
+  for a "last done" date).
 
 Pick one, then tap the page where it goes (**Cancel** to change your mind).
 
-Tap a counter's buttons with a finger to change its value. Widgets don't
-respond to the pen, which writes over them as it does anywhere else.
+Tap a widget with a finger to use it. Widgets don't respond to the pen,
+which writes over them as it does anywhere else.
 
 Hold a finger on a widget to select it: a dashed contour shows around it.
 

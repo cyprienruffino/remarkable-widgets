@@ -36,10 +36,16 @@ public:
     // From the document view's menu: a widget of type to place
     Q_INVOKABLE void requestAdd(const QString &type);
 
+    // The kinds of widgets, for the menu: [{type, label}]
+    Q_INVOKABLE QVariantList kinds() const;
+    Q_INVOKABLE QString label(const QString &type) const;
+
     // The widgets of a page: [{id, type, x, y, value, layer, scale, width,
-    // height, minus, field, plus}] (the parts are rects in the picture's
-    // pixels); watches the page's file
+    // height, zones: [{rect, action}]}] (rects in the picture's pixels);
+    // watches the page's file
     Q_INVOKABLE QVariantList forPage(const QString &document, const QString &page);
+    // The value of a widget of type after a tap doing action
+    Q_INVOKABLE int next(const QString &type, int value, const QString &action) const;
     Q_INVOKABLE QString add(const QString &document, const QString &page, const QString &type, double x, double y,
         int layer, double scale);
     // Changes the widget of id: its value, center, scale

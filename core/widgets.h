@@ -25,6 +25,12 @@ struct Widget {
     double scale = 1; // its size, relative to its type's
 };
 
+// The kinds of widgets: their types, and what the menu calls them
+struct Kind {
+    QString type;
+    QString label;
+};
+QList<Kind> kinds();
 QStringList types();
 bool isType(const QString &type);
 
@@ -33,12 +39,30 @@ constexpr double MIN_SCALE = 0.4;
 constexpr double MAX_SCALE = 4;
 double clampScale(double scale);
 
-// The parts of a widget, in its picture's pixels (one per scene unit)
+// A part of a widget that responds to taps, and what a tap there does:
+// "minus", "plus", "toggle", "cycle", "set:<n>" (a track's nth box), "stamp"
+struct Zone {
+    QRectF rect;
+    QString action;
+};
+
+// The size of a widget and its parts, in its picture's pixels (one per
+// scene unit)
 struct Geometry {
     QSize size;
-    QRectF minus, field, plus;
+    QList<Zone> zones;
+    // The rect of the zone of action, or an empty one
+    QRectF zone(const QString &action) const;
 };
 Geometry geometry(const QString &type, double scale = 1);
+
+// The value of a widget of type, after a tap doing action; today, for
+// stamps, in days since 1970-01-01
+int next(const QString &type, int value, const QString &action, qint64 today);
+// A value a widget of type can have, from any
+int normalize(const QString &type, int value);
+// The cycle tag's states
+QStringList cycleLabels();
 
 // The picture of w, carrying w (pictureText) in a text chunk: what other
 // devices, copies of the page and xochitl's undo have of it

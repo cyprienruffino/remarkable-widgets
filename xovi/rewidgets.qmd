@@ -46,17 +46,14 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
                 ColumnLayout {
                     spacing: 0
                     Repeater {
-                        model: [
-                            { label: "Horizontal counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-horizontal" },
-                            { label: "Vertical counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-vertical" }
-                        ]
+                        model: ReWidgets.kinds()
                         delegate: ArkControls.FoldoutItem {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.minimumWidth: 400
                             focusPolicy: Qt.NoFocus
                             antialiasing: root.antialiasing
-                            iconSource: modelData.icon
+                            iconSource: "qrc:/ark/icons/plus_circle"
                             label: modelData.label
                             // The overlay then waits for a tap on the page
                             onClicked: {
