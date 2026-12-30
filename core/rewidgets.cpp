@@ -14,6 +14,18 @@ ReWidgets::ReWidgets(QString dataDir, QString cacheDir, QObject *parent)
 {
 }
 
+void ReWidgets::setRemoving(bool removing)
+{
+    if (removing == m_removing) return;
+    m_removing = removing;
+    emit removingChanged();
+}
+
+void ReWidgets::requestAdd(const QString &type)
+{
+    if (isType(type)) emit addRequested(type);
+}
+
 void ReWidgets::bump()
 {
     ++m_revision;

@@ -21,9 +21,8 @@ Item {
     readonly property string pageId: controller ? controller.pageId : ""
     readonly property bool ready: controller !== null && tileManager !== null && documentId !== "" && pageId !== ""
 
-    // Tapping a widget removes it
-    property bool removing: false
-    property bool paletteOpen: false
+    // Tapping a widget removes it (set from the document view's menu)
+    readonly property bool removing: ReWidgets.removing
     // Values tapped, shown until their pictures are placed: {id: value}
     property var pending: ({})
     // Pictures to replace or remove, one at a time: [{op, w, value, tries}]
@@ -31,9 +30,15 @@ Item {
 
     readonly property var widgets: (ReWidgets.revision, ready) ? ReWidgets.forPage(documentId, pageId) : []
 
-    onPageIdChanged: {
-        removing = false;
-        paletteOpen = false;
+    onPageIdChanged: ReWidgets.removing = false
+    Component.onDestruction: ReWidgets.removing = false
+
+    // From the document view's menu (xovi/rewidgets.qmd)
+    Connections {
+        target: ReWidgets
+        function onAddRequested(type) {
+            if (overlay.ready && overlay.view.visible) overlay.addWidget(type);
+        }
     }
 
     function widgetById(id) {
@@ -83,7 +88,6 @@ Item {
         const w = { type: type, x: center.x, y: y, layer: controller.currentLayer };
         place(w, 0);
         ReWidgets.add(documentId, pageId, type, w.x, w.y, w.layer);
-        paletteOpen = false;
     }
 
     // The values tapped, once taps stop
@@ -228,40 +232,23 @@ Item {
         }
     }
 
-    // Adding and removing widgets, with the toolbar
+    // While removing widgets: how to stop
     Column {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 30
         spacing: 12
-        visible: overlay.ready && overlay.view.toolbar && overlay.view.toolbar.shown
-
-        Repeater {
-            model: overlay.paletteOpen ? [
-                { label: "Horizontal counter", action: () => overlay.addWidget("counter-horizontal") },
-                { label: "Vertical counter", action: () => overlay.addWidget("counter-vertical") },
-                { label: "Remove widgets", action: () => { overlay.removing = true; overlay.paletteOpen = false; } },
-            ] : []
-            delegate: Pill {
-                required property var modelData
-                text: modelData.label
-                onClicked: modelData.action()
-            }
-        }
+        visible: overlay.ready && overlay.removing
 
         Text {
-            visible: overlay.removing
             font.pixelSize: 26
             text: "Tap a widget to remove it"
         }
 
         Pill {
-            text: overlay.removing ? "Done" : overlay.paletteOpen ? "Close" : "Widgets"
-            dark: overlay.removing || overlay.paletteOpen
-            onClicked: {
-                if (overlay.removing) overlay.removing = false;
-                else overlay.paletteOpen = !overlay.paletteOpen;
-            }
+            text: "Done"
+            dark: true
+            onClicked: ReWidgets.removing = false
         }
     }
 
