@@ -5,6 +5,7 @@
 // exports and other devices show it as it is. Here, each widget gets touch
 // zones over its picture's buttons; a tap changes its value at once on
 // screen, and the picture is then replaced by one showing the new value.
+// Widgets respond to fingers only: the pen writes over them.
 import QtQuick
 import rewidgets 1.0
 
@@ -107,7 +108,16 @@ Item {
             if (!overlay.ready || overlay.queue.length === 0) return;
             const job = overlay.queue[0];
             const layer = overlay.layerOf(job.w);
-            if (overlay.controller.selectImageAtPoint(Qt.point(job.w.x, job.w.y), layer)) {
+            // As xochitl does before selecting a picture tapped: a selection
+            // left (the picture placed last is selected) prevents it
+            const selected = overlay.controller.selectionItemCount;
+            if (selected > 0) overlay.controller.clearSelectedItems();
+            // At its center, or at its signs' (never transparent)
+            const left = job.w.x - job.w.width / 2, top = job.w.y - job.w.height / 2;
+            const at = r => Qt.point(left + r.x + r.width / 2, top + r.y + r.height / 2);
+            const found = [Qt.point(job.w.x, job.w.y), at(job.w.minus), at(job.w.plus)]
+                .some(p => overlay.controller.selectImageAtPoint(p, layer));
+            if (found) {
                 overlay.controller.deleteSelectedItems(layer);
             } else if (++job.tries < 6) {
                 worker.restart();
@@ -163,15 +173,19 @@ Item {
 
             Repeater {
                 model: [{ r: widget.w.minus, step: -1 }, { r: widget.w.plus, step: 1 }]
-                delegate: MouseArea {
+                delegate: Item {
                     required property var modelData
                     readonly property rect r: widget.part(modelData.r)
-                    enabled: !overlay.removing
                     x: r.x
                     y: r.y
                     width: r.width
                     height: r.height
-                    onClicked: overlay.tapped(widget.w, modelData.step)
+                    TapHandler {
+                        enabled: !overlay.removing
+                        acceptedDevices: PointerDevice.TouchScreen
+                        gesturePolicy: TapHandler.WithinBounds
+                        onTapped: overlay.tapped(widget.w, parent.modelData.step)
+                    }
                 }
             }
 
@@ -190,7 +204,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 8
-                    font.pixelSize: 56 * widget.k
+                    font.pixelSize: parent.height * 0.62
                     font.bold: true
                     text: widget.value !== undefined ? widget.value : ""
                 }
@@ -205,10 +219,11 @@ Item {
                 radius: 8
             }
 
-            MouseArea {
-                anchors.fill: parent
+            TapHandler {
                 enabled: overlay.removing
-                onClicked: overlay.enqueue({ op: "remove", w: widget.w, tries: 0 })
+                acceptedDevices: PointerDevice.TouchScreen
+                gesturePolicy: TapHandler.WithinBounds
+                onTapped: overlay.enqueue({ op: "remove", w: widget.w, tries: 0 })
             }
         }
     }

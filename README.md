@@ -14,8 +14,8 @@ toolbar) adds a widget to the page shown:
 - **Horizontal counter**: a value between − and + buttons.
 - **Vertical counter**: + above the value, − below it.
 
-Tap a counter's buttons with a finger to change its value. The pen draws
-over widgets as it does anywhere else. **Remove widgets**, in the same menu,
+Tap a counter's buttons with a finger to change its value. Widgets don't
+respond to the pen, which writes over them as it does anywhere else. **Remove widgets**, in the same menu,
 removes the widgets you tap; **Done** ends it.
 
 ## How it works
@@ -47,7 +47,8 @@ and value) in `~/.local/share/rewidgets/<document id>.json`.
 - **A widget's picture is taken as the topmost picture at its center.** A
   picture placed over a widget may be replaced or removed in its stead.
 - The pictures are images, of one pixel per page unit: about 227 dots per
-  inch in exports.
+  inch in exports. They are nearly transparent between their lines, not
+  quite: xochitl finds a picture by its pixels.
 - Widgets follow the page through zooming and scrolling, but only the page
   shown has them, and only the plain page view was tried: not two pages
   side by side, nor reflowed EPUBs.

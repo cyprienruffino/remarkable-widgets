@@ -71,8 +71,13 @@ int main(int argc, char **argv)
         const Geometry g = geometry(type);
         const QImage img = render(type, 42);
         CHECK(img.size() == g.size);
-        // Transparent but for its lines
-        CHECK(qAlpha(img.pixel(int(g.plus.center().x()) + 30, int(g.plus.center().y()) + 30)) == 0);
+        // Next to transparent but for its lines, and nowhere quite
+        const int a = qAlpha(img.pixel(int(g.plus.center().x()) + 30, int(g.plus.center().y()) + 30));
+        CHECK(a > 0 && a < 10);
+        bool clear = false;
+        for (int y = 0; y < img.height(); ++y)
+            for (int x = 0; x < img.width(); ++x) clear |= qAlpha(img.pixel(x, y)) == 0;
+        CHECK(!clear);
         CHECK(ink(img, g.field.adjusted(8, 8, -8, -8)) > 100);
         CHECK(ink(img, g.minus.adjusted(8, 8, -8, -8)) > 50);
         CHECK(ink(img, g.plus.adjusted(8, 8, -8, -8)) > ink(img, g.minus.adjusted(8, 8, -8, -8)));
@@ -85,6 +90,8 @@ int main(int argc, char **argv)
         CHECK(ink(big, g.field.adjusted(8, 8, -8, -8)) > 100);
         CHECK(ink(big, QRectF(g.field.left() + 1, g.field.top() + 8, 3, g.field.height() - 16)) > 0); // its border
     }
+    // 50% bigger than the base sizes
+    CHECK(geometry("counter-horizontal").size == QSize(525, 150) && geometry("counter-vertical").size == QSize(225, 480));
     CHECK(geometry("counter-horizontal").minus.center().x() < geometry("counter-horizontal").plus.center().x());
     CHECK(geometry("counter-vertical").plus.center().y() < geometry("counter-vertical").minus.center().y());
 
@@ -97,7 +104,7 @@ int main(int argc, char **argv)
         CHECK(isId(id) && changes == 1 && r.revision() == 1);
         CHECK(r.forPage(DOC, PAGE2).isEmpty());
         const QVariantList l = r.forPage(DOC, PAGE);
-        CHECK(l.size() == 1 && l[0].toMap()["width"].toDouble() == 150 && l[0].toMap()["plus"].toRectF() == geometry("counter-vertical").plus);
+        CHECK(l.size() == 1 && l[0].toMap()["width"].toDouble() == 225 && l[0].toMap()["plus"].toRectF() == geometry("counter-vertical").plus);
         CHECK(r.setValue(DOC, id, 7) && r.forPage(DOC, PAGE)[0].toMap()["value"].toInt() == 7);
         const QString url = r.picture("counter-vertical", 7);
         const QImage pic(QUrl(url).toLocalFile());

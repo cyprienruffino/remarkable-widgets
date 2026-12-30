@@ -24,12 +24,22 @@ bool isType(const QString &type)
     return types().contains(type);
 }
 
+// How much bigger than the base sizes below widgets are drawn
+constexpr double SCALE = 1.5;
+
+static QRectF scaled(double x, double y, double w, double h)
+{
+    return QRectF(x * SCALE, y * SCALE, w * SCALE, h * SCALE);
+}
+
 Geometry geometry(const QString &type)
 {
     // Buttons of 90 by 90, around a field of 140 for 4 digits, 10 apart
     if (type == "counter-vertical")
-        return { QSize(150, 320), QRectF(5, 225, 140, 90), QRectF(5, 115, 140, 90), QRectF(5, 5, 140, 90) };
-    return { QSize(350, 100), QRectF(5, 5, 90, 90), QRectF(105, 5, 140, 90), QRectF(255, 5, 90, 90) };
+        return { QSize(qRound(150 * SCALE), qRound(320 * SCALE)),
+            scaled(5, 225, 140, 90), scaled(5, 115, 140, 90), scaled(5, 5, 140, 90) };
+    return { QSize(qRound(350 * SCALE), qRound(100 * SCALE)),
+        scaled(5, 5, 90, 90), scaled(105, 5, 140, 90), scaled(255, 5, 90, 90) };
 }
 
 static void drawText(QPainter &p, const QRectF &box, const QString &text, int pixelSize)
@@ -38,7 +48,7 @@ static void drawText(QPainter &p, const QRectF &box, const QString &text, int pi
     f.setPixelSize(pixelSize);
     f.setBold(true);
     // Shrinks long values to the box
-    while (f.pixelSize() > 12 && QFontMetricsF(f).horizontalAdvance(text) > box.width() - 12)
+    while (f.pixelSize() > 12 && QFontMetricsF(f).horizontalAdvance(text) > box.width() - box.height() / 6)
         f.setPixelSize(f.pixelSize() - 2);
     p.setFont(f);
     p.drawText(box, Qt::AlignCenter, text);
@@ -48,26 +58,29 @@ QImage render(const QString &type, int value)
 {
     const Geometry g = geometry(type);
     QImage img(g.size, QImage::Format_ARGB32);
-    img.fill(Qt::transparent);
+    // Next to transparent, for ink under a widget to stay visible through its
+    // pictures, but not quite: xochitl finds a picture by its pixels, and
+    // doesn't find it where they are transparent
+    img.fill(QColor(255, 255, 255, 5));
     QPainter p(&img);
     p.setRenderHint(QPainter::Antialiasing);
-    // Lines only: ink under a widget stays visible through its pictures
-    p.setPen(QPen(Qt::black, 4));
+    p.setPen(QPen(Qt::black, 4 * SCALE));
     p.setBrush(Qt::NoBrush);
-    p.drawRoundedRect(g.minus, 14, 14);
-    p.drawRoundedRect(g.plus, 14, 14);
+    p.drawRoundedRect(g.minus, 14 * SCALE, 14 * SCALE);
+    p.drawRoundedRect(g.plus, 14 * SCALE, 14 * SCALE);
     p.drawRect(g.field);
     // The signs drawn, not typed: the same in every font
     const auto sign = [&](const QRectF &r, bool plus) {
         const QPointF c = r.center();
-        p.setPen(QPen(Qt::black, 7, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(c + QPointF(-18, 0), c + QPointF(18, 0));
-        if (plus) p.drawLine(c + QPointF(0, -18), c + QPointF(0, 18));
+        const double arm = 18 * SCALE;
+        p.setPen(QPen(Qt::black, 7 * SCALE, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(c + QPointF(-arm, 0), c + QPointF(arm, 0));
+        if (plus) p.drawLine(c + QPointF(0, -arm), c + QPointF(0, arm));
     };
     sign(g.minus, false);
     sign(g.plus, true);
     p.setPen(Qt::black);
-    drawText(p, g.field, QString::number(value), 56);
+    drawText(p, g.field, QString::number(value), qRound(g.field.height() * 0.62));
     return img;
 }
 

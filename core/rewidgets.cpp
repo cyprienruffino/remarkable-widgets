@@ -7,7 +7,7 @@
 namespace rewidgets {
 
 // Changes with the pictures' drawing, for the cache not to keep old ones
-constexpr int RENDER_VERSION = 2;
+constexpr int RENDER_VERSION = 4;
 
 ReWidgets::ReWidgets(QString dataDir, QString cacheDir, QObject *parent)
     : QObject(parent), m_store(std::move(dataDir)), m_cacheDir(std::move(cacheDir))
