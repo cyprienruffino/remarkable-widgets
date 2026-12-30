@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/rewidgets">
+        <file alias="Overlay.qml">qml/Overlay.qml</file>
+    </qresource>
+</RCC>

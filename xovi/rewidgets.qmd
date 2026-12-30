@@ -1,0 +1,16 @@
+; Loads the overlay (qml/Overlay.qml) over the pages of xochitl's document
+; view, handing it the view. It is transparent to the pen and to touches,
+; but for the widgets' buttons and its own.
+AFFECT /qml/device/view/documentview/DeviceSceneView.qml
+    TRAVERSE FocusScope
+        LOCATE AFTER ALL
+        INSERT {
+            Loader {
+                anchors.fill: parent
+                z: 10
+                source: "qrc:/rewidgets/Overlay.qml"
+                onLoaded: item.view = root
+            }
+        }
+    END TRAVERSE
+END AFFECT
