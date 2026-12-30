@@ -269,6 +269,15 @@ int main(int argc, char **argv)
         r.setPlacing("slider");
         CHECK(r.placing().isEmpty());
 
+        // A document without widgets, its page read: no file kept
+        {
+            const QString other = "0a1b2c3d-0000-4000-8000-0000000000cc";
+            CHECK(QDir().mkpath(xochitl + "/" + other + "/" + FIXTURE_PAGE));
+            CHECK(QFile::copy(FIXTURE, xochitl + "/" + other + "/" + FIXTURE_PAGE + ".rm"));
+            CHECK(r.forPage(other, FIXTURE_PAGE).isEmpty());
+            CHECK(!QFile::exists(tmp.path() + "/data2/" + other + ".json"));
+        }
+
         // A page whose file, written later, has two widgets' pictures
         CHECK(QDir().mkpath(xochitl + "/" + DOC + "/" + FIXTURE_PAGE));
         CHECK(QFile::copy(FIXTURE, xochitl + "/" + DOC + "/" + FIXTURE_PAGE + ".rm"));

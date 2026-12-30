@@ -95,7 +95,8 @@ public:
     // Changes the widget of w's id to w
     bool update(const QString &document, const Widget &w);
     bool remove(const QString &document, const QString &id);
-    // The widgets of page, as read from its file of time at
+    // The widgets of page, as read from its file of time at (none: the
+    // page is forgotten)
     bool setPage(const QString &document, const QString &page, const QList<Widget> &widgets, qint64 at);
 
 private:

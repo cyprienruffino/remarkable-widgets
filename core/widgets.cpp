@@ -377,11 +377,18 @@ bool Store::setPage(const QString &document, const QString &page, const QList<Wi
     if (!isId(document) || !isId(page)) return false;
     Data data = load(document);
     data.widgets.removeIf([&](const Widget &w) { return w.page == page; });
+    bool any = false;
     for (Widget w : widgets) {
         w.page = page;
-        if (isId(w.id) && isType(w.type)) data.widgets.append(w);
+        if (isId(w.id) && isType(w.type)) {
+            data.widgets.append(w);
+            any = true;
+        }
     }
-    data.changed.insert(page, at);
+    // A page without widgets needs no time: its file, newer, says so. A
+    // document without any keeps no file
+    if (any) data.changed.insert(page, at);
+    else data.changed.remove(page);
     return save(document, data);
 }
 
