@@ -15,8 +15,10 @@ AFFECT /qml/device/view/documentview/DeviceSceneView.qml
     END TRAVERSE
 END AFFECT
 
-; Adds the widgets' entries to the document view's menu (the toolbar's
-; "...", whose items are xochitl's tools, by group), after its own
+; Adds a Widgets submenu to the document view's menu (the toolbar's "...",
+; whose items are xochitl's tools, by group), after its own items. It is a
+; page of the menu's StackView, as xochitl's own submenus are: the menu's
+; button then goes back
 AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
     IMPORT rewidgets 1.0
     TRAVERSE ToolbarTool > Component#settingsComponent > ColumnLayout#content
@@ -25,23 +27,44 @@ AFFECT /qt/qml/xofm/libs/toolbar/qml/SettingsMenu.qml
             ArkControls.FoldoutDivider {
                 Layout.fillWidth: true
             }
-            Repeater {
-                model: [
-                    { label: "Add horizontal counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-horizontal" },
-                    { label: "Add vertical counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-vertical" },
-                    { label: ReWidgets.removing ? "Done removing widgets" : "Remove widgets", icon: "qrc:/ark/icons/trashcan", type: "" }
-                ]
-                delegate: ArkControls.FoldoutItem {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    focusPolicy: Qt.NoFocus
-                    antialiasing: root.antialiasing
-                    iconSource: modelData.icon
-                    label: modelData.label
-                    onClicked: {
-                        root.toolbar.closeFoldout();
-                        if (modelData.type !== "") ReWidgets.requestAdd(modelData.type);
-                        else ReWidgets.removing = !ReWidgets.removing;
+            ArkControls.FoldoutItem {
+                objectName: "rewidgetsMenuButton"
+                Layout.fillWidth: true
+                focusPolicy: Qt.NoFocus
+                antialiasing: root.antialiasing
+                iconSource: "qrc:/ark/icons/puzzle"
+                label: "Widgets"
+                onClicked: stackView.push(rewidgetsMenu)
+            }
+        }
+    END TRAVERSE
+    TRAVERSE ToolbarTool
+        LOCATE AFTER ALL
+        INSERT {
+            Component {
+                id: rewidgetsMenu
+                ColumnLayout {
+                    spacing: 0
+                    Repeater {
+                        model: [
+                            { label: "Horizontal counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-horizontal" },
+                            { label: "Vertical counter", icon: "qrc:/ark/icons/plus_circle", type: "counter-vertical" },
+                            { label: ReWidgets.removing ? "Stop removing" : "Remove widgets", icon: "qrc:/ark/icons/trashcan", type: "" }
+                        ]
+                        delegate: ArkControls.FoldoutItem {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 400
+                            focusPolicy: Qt.NoFocus
+                            antialiasing: root.antialiasing
+                            iconSource: modelData.icon
+                            label: modelData.label
+                            onClicked: {
+                                root.toolbar.closeFoldout();
+                                if (modelData.type !== "") ReWidgets.requestAdd(modelData.type);
+                                else ReWidgets.removing = !ReWidgets.removing;
+                            }
+                        }
                     }
                 }
             }

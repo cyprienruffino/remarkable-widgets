@@ -8,11 +8,11 @@ Built for OS 3.29.
 
 ## What it does
 
-In a document, the toolbar's menu (**...**) adds a widget to the page
-shown:
+In a document, **Widgets**, in the toolbar's menu (**...**), adds a
+widget to the page shown:
 
-- **Add horizontal counter**: a value between − and + buttons.
-- **Add vertical counter**: + above the value, − below it.
+- **Horizontal counter**: a value between − and + buttons.
+- **Vertical counter**: + above the value, − below it.
 
 Tap a counter's buttons with a finger to change its value. Widgets don't
 respond to the pen, which writes over them as it does anywhere else. **Remove widgets**, in the same menu,
