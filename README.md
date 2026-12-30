@@ -3,8 +3,8 @@
 Widgets on the pages of reMarkable documents: things you tap, like
 counters, that become ordinary page content in exports.
 
-A xovi extension for xochitl, the reMarkable Paper Pro's user interface.
-Built for OS 3.29.
+A xovi extension for xochitl, the reMarkable's user interface. Built for
+OS 3.29, on the Paper Pro and the Paper Pro Move.
 
 ## What it does
 
@@ -83,10 +83,32 @@ change to each page. A page's file written later is read again.
 - xochitl's internals change between OS versions: an update may break
   reWidgets until it is adapted.
 
+## Installing
+
+With [reNix](https://github.com/cyprienruffino/reNix), which builds it from
+`package.nix` against the tablet's Qt version. In your config's flake inputs:
+
+```nix
+rewidgets = { url = "github:cyprienruffino/remarkable-widgets"; flake = false; };
+```
+
+and in its home-manager configuration, next to qt-resource-rebuilder, which
+loads its menu and overlay into xochitl:
+
+```nix
+remarkable.xovi.extensions = {
+  qt-resource-rebuilder = { };
+  rewidgets.src = inputs.rewidgets;
+};
+```
+
+xovi loads extensions when xochitl starts: after installing or updating it,
+run `~/xovi/start`.
+
 ## Building
 
-`package.nix` builds the extension (`rewidgets.so`) for
-[reNix](https://github.com/cyprienruffino/reNix), against xochitl's Qt.
+`package.nix` builds the extension (`rewidgets.so`) for reNix, against
+xochitl's Qt.
 
 The core (the model, its storage, the pictures, the page files) builds and
 tests on a computer:
