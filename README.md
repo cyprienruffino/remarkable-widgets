@@ -1,16 +1,14 @@
 # remarkable-widgets
 
-Widgets on the pages of reMarkable documents: things you tap, like
-counters, that become ordinary page content in exports.
-
-A xovi extension for xochitl, the reMarkable's user interface. Built for
-OS 3.29, on the Paper Pro and the Paper Pro Move.
+Widgets on the pages of reMarkable documents: counters, checkboxes, tags
+and more that you tap, and that stay on the page as ordinary content in
+exports. For the Paper Pro and Paper Pro Move, on reMarkable OS 3.29.
 
 <p align="center"><img src="docs/widgets.png" width="480" alt="The seven widgets on a page: counters at 3 and 12, a checked box, a tag reading Doing, three of five boxes filled, a tally of 7 and a date stamp"></p>
 
-## What it does
+## Features
 
-In a document, **Widgets**, in the toolbar's menu (**...**), offers:
+Seven widgets:
 
 - **Horizontal counter**: a value between − and + buttons.
 - **Vertical counter**: + above the value, − below it.
@@ -26,7 +24,57 @@ In a document, **Widgets**, in the toolbar's menu (**...**), offers:
 
 <p align="center"><img src="docs/menu.png" width="260" alt="The Widgets menu, listing the seven widgets"></p>
 
-Pick one, then tap the page where it goes (**Cancel** to change your mind).
+Widgets sync with the page: they keep working on your other tablets with
+remarkable-widgets, in copies of the page, and after undo. Elsewhere, and in
+exports, they show the value they last had.
+
+## Install
+
+You need a tablet in developer mode, with
+[xovi](https://github.com/asivery/xovi) and qt-resource-rebuilder. The
+easiest way to get them is
+[Vellum](https://github.com/vellum-dev/vellum-cli):
+`vellum add qt-resource-rebuilder`.
+
+Then, from a PC, with the tablet connected over USB (or use its Wi-Fi
+address instead of `10.11.99.1`):
+
+```sh
+curl -L https://github.com/cyprienruffino/remarkable-widgets/releases/latest/download/remarkable-widgets.so | ssh root@10.11.99.1 'cd /home/root/xovi/extensions.d && cat > .remarkable-widgets.so && mv .remarkable-widgets.so remarkable-widgets.so'
+```
+
+and restart xovi on the tablet with `~/xovi/start`. This restarts
+xochitl, closing what's open. SSH asks for the tablet's password, shown in
+Settings, on the *Copyrights and licenses* page.
+
+- **Update**: run the same command, then restart xovi.
+- **Uninstall**: `ssh root@10.11.99.1 rm /home/root/xovi/extensions.d/remarkable-widgets.so`,
+  then restart xovi. Widgets already on pages stay there as pictures.
+
+### With reNix
+
+If you use [reNix](https://github.com/cyprienruffino/reNix), add the repo
+to your configuration's flake inputs:
+
+```nix
+remarkable-widgets = { url = "github:cyprienruffino/remarkable-widgets"; flake = false; };
+```
+
+and the extension to its home-manager configuration:
+
+```nix
+remarkable.xovi.extensions = {
+  qt-resource-rebuilder = { };
+  remarkable-widgets.src = inputs.remarkable-widgets;
+};
+```
+
+After the switch, run `~/xovi/start`.
+
+## Use
+
+In a document, open **Widgets** in the toolbar's menu (**...**), pick one,
+then tap the page where it goes (**Cancel** to change your mind).
 
 Tap a widget with a finger to use it. Widgets don't respond to the pen,
 which writes over them as it does anywhere else.
@@ -40,101 +88,18 @@ Hold a finger on a widget to select it: a dashed contour shows around it.
 - Tap the trash button, above it, to delete it.
 - Tap elsewhere to leave it.
 
-## How it works
-
-A widget is a picture on the page, which xochitl places as it places any
-picture you insert. Documents keep it, the cloud syncs it, and every export
-(the tablet's, the cloud's, the desktop and mobile apps') shows it, with
-the value it last had.
-
-The picture also carries the widget itself: its id, type, value and size,
-in a text chunk of the PNG (`remarkable-widgets`), which xochitl keeps,
-as does the cloud. remarkable-widgets reads a page's widgets from the page:
-the page's file lists its pictures and where they are. So a widget comes with its page,
-and keeps working:
-
-- on another tablet with remarkable-widgets, once the page has synced;
-- in a copy of the page or the document;
-- after xochitl's undo, which brings back an older picture, and the value
-  it showed;
-- moved or resized with xochitl's own selection tool.
-
-On the tablet, an overlay over the page gives each widget touch zones over
-its picture. A tap shows the new value at once; when taps stop, the picture
-is replaced by one showing that value.
-
-xochitl writes a page's file some seconds after a change. Until then, the
-overlay goes by what it did itself, which it keeps in
-`~/.local/share/remarkable-widgets/<document id>.json`, with the time of its last
-change to each page. A page's file written later is read again.
-
 ## Caveats
 
-- **Changing a widget adds to the undo history**: the old picture's
-  removal and the new one's placing, two steps to undo.
-- **Changes made with xochitl's tools show some seconds later**, when
-  xochitl writes the page: a widget moved with the selection tool responds
-  at its old place until then.
-- **A widget's picture is taken as the topmost picture at its center.** A
-  picture placed over a widget may be replaced or removed in its stead.
-- The pictures are images, of one pixel per page unit: about 227 dots per
-  inch in exports. They are nearly transparent between their lines, not
-  quite: xochitl finds a picture by its pixels.
-- Widgets follow the page through zooming and scrolling, but only the page
-  shown has them, and only the plain page view was tried: not two pages
-  side by side, nor reflowed EPUBs.
-- The page file's format isn't documented: what remarkable-widgets reads of it is
-  described in `core/pagefile.h`. A page it can't read keeps the widgets
-  this tablet knows of.
-- xochitl's internals change between OS versions: an update may break
-  remarkable-widgets until it is adapted.
+- **Changing a widget adds two steps to the undo history.**
+- **Only the plain page view was tried**: not two pages side by side, nor
+  reflowed EPUBs.
+- **OS updates may break it** until it's adapted.
 
-## Installing
-
-With [reNix](https://github.com/cyprienruffino/reNix), which builds it from
-`package.nix` against the tablet's Qt version. In your config's flake inputs:
-
-```nix
-remarkable-widgets = { url = "github:cyprienruffino/remarkable-widgets"; flake = false; };
-```
-
-and in its home-manager configuration, next to qt-resource-rebuilder, which
-loads its menu and overlay into xochitl:
-
-```nix
-remarkable.xovi.extensions = {
-  qt-resource-rebuilder = { };
-  remarkable-widgets.src = inputs.remarkable-widgets;
-};
-```
-
-xovi loads extensions when xochitl starts: after installing or updating it,
-run `~/xovi/start`.
+More in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Building
 
-`package.nix` builds the extension (`remarkable-widgets.so`) for reNix, against
-xochitl's Qt.
-
-The core (the model, its storage, the pictures, the page files) builds and
-tests on a computer:
-
-```sh
-cmake -S . -B build -DBUILD_TESTS=ON
-cmake --build build
-QT_QPA_PLATFORM=offscreen build/widgets_test
-```
-
-## Layout
-
-- `core/`: the widgets, their storage and pictures (`widgets.*`), reading
-  page files (`pagefile.*`), and the QML singleton over them
-  (`remarkablewidgets.*`)
-- `qml/Overlay.qml`: the overlay
-- `xovi/`: the extension (`main.cpp`, `remarkable-widgets.xovi`), and the patch
-  loading the overlay into xochitl's document view and adding the menu
-  (`remarkable-widgets.qmd`)
-- `tests/`: the core's tests, and a page file of xochitl's (`data/`)
+See [docs/development.md](docs/development.md).
 
 ## License
 
